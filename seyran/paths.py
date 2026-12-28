@@ -1,0 +1,65 @@
+"""Secure filesystem path helpers for Seyran runtime state.
+
+All personal data, identity settings, channel allowlists, credentials,
+session state, logs, and history live outside the repository under
+``$SEYRAN_HOME`` (default: ``~/.seyran``).
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+SEYRAN_HOME_ENV = "SEYRAN_HOME"
+
+
+def get_seyran_home() -> Path:
+    """Resolve the Seyran private home directory outside the repository."""
+    raw = os.environ.get(SEYRAN_HOME_ENV, "").strip()
+    if raw:
+        return Path(raw).expanduser().resolve()
+    return (Path.home() / ".seyran").resolve()
+
+
+def ensure_secure_dir(path: Path) -> Path:
+    """Create a directory with owner-only permissions on POSIX systems."""
+    path.mkdir(parents=True, exist_ok=True)
+    if os.name == "posix":
+        try:
+            os.chmod(path, 0o700)
+        except OSError:
+            pass
+    return path
+
+
+def get_identity_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "identity.toml"
+
+
+def get_channels_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "channels.toml"
+
+
+def get_runtime_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "runtime.toml"
+
+
+def get_secrets_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "secrets"
+
+
+def get_history_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "history"
+
+
+def get_audit_log_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "audit.jsonl"
+
+
+def get_repo_root() -> Path:
+    """Return the repository root when running from a source checkout."""
+    return Path(__file__).resolve().parent.parent
+
+
+def get_default_config_template() -> Path:
+    return get_repo_root() / "config" / "seyran.toml"

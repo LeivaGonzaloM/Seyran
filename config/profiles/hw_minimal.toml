@@ -1,0 +1,13 @@
+[profile]
+id = "minimal-8gb"
+min_ram_gb = 0
+max_ram_gb = 11.9
+ollama_model = "qwen2.5:3b-instruct-q4_K_M"
+quantization = "Q4_K_M"
+context_length = 2048
+max_concurrency = 1
+enable_voice_preload = false
+enable_extra_embeddings = false
+enable_concurrent_vision = false
+enable_background_workers = false
+notes = "Conservative profile for <= 8-11 GB hosts."

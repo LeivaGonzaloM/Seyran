@@ -1,0 +1,7 @@
+[profile]
+id = "core"
+enabled_by_default = true
+description = "Minimal core skills profile active on initial installation."
+skills = [
+    "diagram-design",
+]

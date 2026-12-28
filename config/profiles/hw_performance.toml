@@ -1,0 +1,13 @@
+[profile]
+id = "performance-32gb+"
+min_ram_gb = 28.0
+max_ram_gb = 1024.0
+ollama_model = "qwen2.5:14b-instruct-q4_K_M"
+quantization = "Q4_K_M"
+context_length = 16384
+max_concurrency = 2
+enable_voice_preload = true
+enable_extra_embeddings = true
+enable_concurrent_vision = false
+enable_background_workers = true
+notes = "Performance profile for >= 32 GB RAM / high-VRAM hosts."

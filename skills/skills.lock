@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-28",
+  "entries": [
+    {
+      "id": "diagram-design",
+      "profile": "core",
+      "enabled_by_default": true,
+      "repo": "https://github.com/cathrynlavery/diagram-design",
+      "commit": "9b05b657b0aa7623f125d2076207d45145beb809",
+      "tag": "v2.6.286",
+      "subpath": "skills/diagram-design",
+      "license": "MIT",
+      "sha256": null,
+      "install_status": "not_installed"
+    },
+    {
+      "id": "scientific-agent-skills",
+      "profile": "science",
+      "enabled_by_default": false,
+      "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "commit": "cf1d86a151032053f89089b79f24642240b754cb",
+      "tag": "v2.72.0",
+      "subpath": "skills",
+      "license": "MIT",
+      "sha256": null,
+      "install_status": "not_installed"
+    },
+    {
+      "id": "anthropic-cybersecurity-skills",
+      "profile": "security",
+      "enabled_by_default": false,
+      "repo": "https://github.com/mukul975/Anthropic-Cybersecurity-Skills",
+      "commit": "80a9124e68d28cf604bf14972b7f9a6691253e73",
+      "tag": "v1.3.0",
+      "subpath": "skills",
+      "license": "Apache-2.0",
+      "sha256": null,
+      "install_status": "not_installed",
+      "requires_authorization_confirmation": true
+    }
+  ]
+}

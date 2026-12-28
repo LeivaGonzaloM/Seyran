@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "seyran"
+version = "0.1.0"
+description = "Decoupled, local-first personal AI layer built on top of OpenJarvis"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.11,<3.14"
+authors = [
+    {name = "Seyran Contributors"},
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "click>=8.1",
+    "psutil>=5.9",
+    "pydantic>=2.7",
+    "rich>=13.7",
+    "tomlkit>=0.12",
+]
+
+[project.optional-dependencies]
+openjarvis = [
+    "OpenJarvis @ git+https://github.com/open-jarvis/OpenJarvis.git@5e15339ef6ff509e560296f92c62a61881e71bf5",
+]
+dev = [
+    "pytest>=8.2",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+seyran = "seyran.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/LeivaGonzaloM/Seyran"
+Repository = "https://github.com/LeivaGonzaloM/Seyran"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["seyran"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

@@ -1,0 +1,61 @@
+# Seyran — Neutral default configuration template
+# Do NOT store personal names, phone numbers, API keys, or session tokens here.
+# User-specific settings are created during `seyran init` inside ~/.seyran/ (or $SEYRAN_HOME).
+
+[agent]
+name = "Seyran"
+language = "es"
+voice_backend = "kokoro"
+voice_id = ""
+stt_backend = "faster-whisper"
+stt_model = "small"
+
+[runtime]
+mode = "local-first"
+hardware_profile = "auto"
+ollama_host = "http://127.0.0.1:11434"
+model = "auto"
+context_length = 4096
+max_concurrency = 1
+enable_extra_embeddings = false
+enable_concurrent_vision = false
+enable_background_workers = false
+
+[console]
+host = "127.0.0.1"
+port = 0 # 0 = automatically select a free localhost port
+
+[memory]
+backend = "openjarvis-native"
+openviking_enabled = false
+openviking_url = ""
+
+[skills]
+active_profiles = ["core"]
+progressive_loading = true
+max_index_tokens = 1200
+
+[connectors]
+opencode_enabled = false
+openrouter_enabled = false
+claude_enabled = false
+gemini_enabled = false
+gemini_cli_enabled = false
+external_data_warning = true
+
+[whatsapp]
+enabled = false
+adapter = "baileys" # "baileys" (QR, secondary number recommended) or "cloud_api" (official Meta API)
+strict_whitelist = true
+report_channel_admin = false
+
+[security]
+untrusted_external_data = true
+require_human_confirmation = [
+    "delete_files",
+    "install_packages",
+    "send_external_data",
+    "publish",
+    "purchase",
+    "use_credentials",
+]
