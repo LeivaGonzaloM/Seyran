@@ -1,0 +1,126 @@
+"""Tests for the localhost-only Seyran web console."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from seyran.llm_client import ChatReply, OllamaStatus
+from seyran.web_console.server import (
+    TOKEN_HEADER_NAME,
+    assert_loopback_host,
+    create_app,
+    find_free_port,
+)
+
+
+def test_assert_loopback_host_rejects_public_bind() -> None:
+    assert assert_loopback_host("127.0.0.1") == "127.0.0.1"
+    assert assert_loopback_host("localhost") == "localhost"
+    with pytest.raises(ValueError, match="localhost"):
+        assert_loopback_host("0.0.0.0")
+    with pytest.raises(ValueError, match="localhost"):
+        assert_loopback_host("192.168.1.10")
+
+
+def test_find_free_port_returns_valid_ephemeral_port() -> None:
+    port = find_free_port("127.0.0.1")
+    assert 1024 <= port <= 65535
+
+
+def test_web_console_security_and_api_flows(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "seyran.web_console.server.check_ollama",
+        lambda host: OllamaStatus(reachable=True, host=host, models=["mock:7b"]),
+    )
+    monkeypatch.setattr(
+        "seyran.web_console.server.chat_completion",
+        lambda messages, identity, runtime: ChatReply(
+            ok=True,
+            content=f"Eco desde {identity.agent_name}: {messages[-1]['content']}",
+            model="mock:7b",
+            host=runtime.ollama_host,
+        ),
+    )
+
+    token = "test-session-token-12345"
+    app = create_app(home=tmp_path, session_token=token)
+    client = TestClient(app)
+
+    # Index sets strict session cookie and injects token
+    res_index = client.get("/")
+    assert res_index.status_code == 200
+    assert token in res_index.text
+    assert res_index.headers["x-frame-options"] == "DENY"
+
+    # Reject DNS-rebinding Host header
+    res_host = client.get("/api/status", headers={"Host": "evil.example.com"})
+    assert res_host.status_code == 403
+
+    # Reject cross-origin requests
+    res_origin = client.get(
+        "/api/status",
+        headers={"Origin": "https://evil.example.com", TOKEN_HEADER_NAME: token},
+    )
+    assert res_origin.status_code == 403
+
+    # Fresh client without cookie/token is blocked
+    anon = TestClient(app)
+    assert anon.get("/api/status").status_code == 403
+
+    headers = {TOKEN_HEADER_NAME: token}
+    res_status = client.get("/api/status", headers=headers)
+    assert res_status.status_code == 200
+    assert res_status.json()["ollama"]["reachable"] is True
+
+    # Update identity and verify it affects chat & persists
+    res_id = client.post(
+        "/api/config/identity",
+        headers=headers,
+        json={
+            "agent_name": "Helios",
+            "language": "es",
+            "master_name": "Jordan",
+            "form_of_address": "",
+            "master_role": "Researcher",
+            "master_projects": ["P1"],
+            "master_preferences": "Brief",
+        },
+    )
+    assert res_id.status_code == 200
+    assert "Helios" in res_id.json()["system_prompt"]
+
+    res_chat = client.post(
+        "/api/chat",
+        headers=headers,
+        json={"message": "Hola mundo", "session_id": "web_test"},
+    )
+    assert res_chat.status_code == 200
+    assert res_chat.json()["ok"] is True
+    assert "Eco desde Helios: Hola mundo" == res_chat.json()["content"]
+
+    res_hist = client.get("/api/history?session_id=web_test", headers=headers)
+    assert res_hist.status_code == 200
+    assert len(res_hist.json()["messages"]) == 2
+
+    res_conn = client.post(
+        "/api/connectors",
+        headers=headers,
+        json={
+            "opencode_enabled": True,
+            "openrouter_enabled": False,
+            "claude_enabled": False,
+            "gemini_enabled": False,
+            "gemini_cli_enabled": False,
+            "openviking_enabled": False,
+            "external_data_warning": True,
+        },
+    )
+    assert res_conn.status_code == 200
+    assert client.get("/api/connectors", headers=headers).json()["opencode_enabled"] is True
+
+    res_tune = client.post("/api/tune", headers=headers, json={"apply": True})
+    assert res_tune.status_code == 200
+    assert res_tune.json()["applied"] is True

@@ -44,6 +44,10 @@ def get_runtime_path(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "runtime.toml"
 
 
+def get_connectors_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "connectors.toml"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 

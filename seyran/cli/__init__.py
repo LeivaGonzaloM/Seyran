@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.table import Table
 
 from seyran import __version__
+from seyran.chat import run_interactive_chat, send_single_turn
 from seyran.config import (
     is_initialized,
     load_channels,
@@ -19,9 +20,11 @@ from seyran.config import (
     save_identity,
 )
 from seyran.hardware import apply_tuning, detect_hardware, recommend_profile
+from seyran.history import DEFAULT_SESSION_ID, load_messages
 from seyran.onboarding import run_onboarding
 from seyran.openjarvis_bridge import inspect_openjarvis
 from seyran.paths import get_seyran_home
+from seyran.web_console import run_console
 
 console = Console()
 
@@ -274,9 +277,7 @@ def config_show() -> None:
     console.print(f"[bold]Agente:[/bold] {identity.agent_name} (idioma: {identity.language})")
     console.print(f"[bold]Maestro:[/bold] {identity.master.preferred_name or '(sin definir)'}")
     console.print(f"[bold]Rol:[/bold] {identity.master.role or '(sin definir)'}")
-    projects_text = (
-        ", ".join(identity.master.projects) if identity.master.projects else "(ninguno)"
-    )
+    projects_text = ", ".join(identity.master.projects) if identity.master.projects else "(ninguno)"
     console.print(f"[bold]Proyectos:[/bold] {projects_text}")
     console.print(f"[bold]WhatsApp habilitado:[/bold] {channels.enabled}")
     console.print(f"[bold]System prompt efectivo:[/bold]\n{render_system_prompt(identity)}")
@@ -322,6 +323,59 @@ def config_set_master(
         identity.master.preferences = preferences.strip()
     path = save_identity(identity, home=home)
     console.print(f"[green]Contexto del Maestro actualizado en {path}.[/green]")
+
+
+@cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
+@click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
+@click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")
+@click.option("--history", "show_history", is_flag=True, help="Muestra el historial de la sesión.")
+def chat_cmd(session_id: str, message: str | None, show_history: bool) -> None:
+    home = get_seyran_home()
+    if show_history:
+        try:
+            entries = load_messages(session_id, limit=50, home=home)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+        if not entries:
+            console.print("[dim]No hay mensajes guardados en esta sesión.[/dim]")
+            return
+        for entry in entries:
+            console.print(f"[{entry.timestamp[:19]}] {entry.role}: {entry.content}")
+        return
+
+    if message is not None:
+        try:
+            ok, text, model = send_single_turn(message, session_id=session_id, home=home)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+        if ok:
+            console.print(f"[dim]({model})[/dim] {text}")
+            return
+        raise click.ClickException(text)
+
+    run_interactive_chat(session_id=session_id, home=home, console=console)
+
+
+@cli.command("web", help="Inicia la consola web local en un puerto libre de 127.0.0.1.")
+@click.option("--host", default="127.0.0.1", help="Dirección loopback (solo 127.0.0.1/localhost).")
+@click.option("--port", default=0, type=int, help="Puerto (0 = detectar puerto libre).")
+@click.option("--open", "open_browser", is_flag=True, help="Abrir URL en el navegador.")
+def web_cmd(host: str, port: int, open_browser: bool) -> None:
+    try:
+        run_console(host=host, port=port, open_browser=open_browser, home=get_seyran_home())
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@cli.command("console", help="Alias de 'seyran web' (consola web local en puerto libre).")
+@click.option("--host", default="127.0.0.1", help="Dirección loopback (solo 127.0.0.1/localhost).")
+@click.option("--port", default=0, type=int, help="Puerto (0 = detectar puerto libre).")
+@click.option("--open", "open_browser", is_flag=True, help="Abrir URL en el navegador.")
+def console_cmd(host: str, port: int, open_browser: bool) -> None:
+    try:
+        run_console(host=host, port=port, open_browser=open_browser, home=get_seyran_home())
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 def main() -> None:

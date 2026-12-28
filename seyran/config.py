@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from seyran.paths import (
     ensure_secure_dir,
     get_channels_path,
+    get_connectors_path,
     get_default_config_template,
     get_identity_path,
     get_runtime_path,
@@ -67,6 +68,18 @@ class RuntimeConfig(BaseModel):
     enable_extra_embeddings: bool = False
     enable_concurrent_vision: bool = False
     enable_background_workers: bool = False
+
+
+class ConnectorsConfig(BaseModel):
+    """External connector toggles (all disabled / on-demand by default)."""
+
+    opencode_enabled: bool = False
+    openrouter_enabled: bool = False
+    claude_enabled: bool = False
+    gemini_enabled: bool = False
+    gemini_cli_enabled: bool = False
+    openviking_enabled: bool = False
+    external_data_warning: bool = True
 
 
 def write_secure_toml(path: Path, data: dict[str, Any]) -> Path:
@@ -137,6 +150,19 @@ def load_runtime(home: Path | None = None) -> RuntimeConfig:
 def save_runtime(runtime: RuntimeConfig, home: Path | None = None) -> Path:
     """Persist tuned runtime settings outside the repository."""
     return write_secure_toml(get_runtime_path(home), runtime.model_dump())
+
+
+def load_connectors(home: Path | None = None) -> ConnectorsConfig:
+    """Load connector toggle settings from SEYRAN_HOME/connectors.toml."""
+    data = read_toml(get_connectors_path(home))
+    if not data:
+        return ConnectorsConfig()
+    return ConnectorsConfig.model_validate(data)
+
+
+def save_connectors(connectors: ConnectorsConfig, home: Path | None = None) -> Path:
+    """Persist connector toggle settings outside the repository."""
+    return write_secure_toml(get_connectors_path(home), connectors.model_dump())
 
 
 def is_initialized(home: Path | None = None) -> bool:

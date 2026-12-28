@@ -2,7 +2,7 @@
 
 Capa desacoplada, neutra y *local-first* construida sobre **OpenJarvis** (`Apache-2.0`), pensada para ejecutarse en macOS, Linux y Windows (WSL2).
 
-> **Estado actual:** Fase 1 (Base) completada — CLI `seyran`, integración fijada con OpenJarvis, detector/auto-optimizador de hardware y onboarding neutro fuera del repositorio. Consulta la arquitectura completa en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Estado actual:** Fase 2 (Consola y canales locales) completada — CLI `seyran`, chat en terminal con historial local, consola web en puerto libre sobre `127.0.0.1`, integración fijada con OpenJarvis, detector/auto-optimizador de hardware y onboarding neutro fuera del repositorio. Consulta la arquitectura completa en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requisitos
 
@@ -25,6 +25,9 @@ uv sync --python 3.12 --extra openjarvis --extra dev
 uv run seyran doctor
 uv run seyran init
 uv run seyran status
+uv run seyran chat
+uv run seyran web
+uv run seyran console --open
 uv run seyran tune --dry-run
 uv run seyran tune --apply
 uv run seyran config show
