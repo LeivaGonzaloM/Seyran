@@ -48,6 +48,14 @@ def get_connectors_path(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "connectors.toml"
 
 
+def get_browser_policy_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "browser.toml"
+
+
+def get_agent_browser_config_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "agent-browser.json"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 

@@ -447,6 +447,113 @@ def voice_test(text: str | None, output_file: str | None, no_fallback: bool) -> 
         console.print(f"Audio guardado en: {result.output_path}")
 
 
+@cli.group("browser", help="Navegador vía MCP (agent-browser) con allowlist y anti-inyección.")
+def browser_group() -> None:
+    """Allowlisted browser automation commands backed by agent-browser MCP."""
+
+
+@browser_group.command("status", help="Muestra estado de agent-browser y política de dominios.")
+def browser_status() -> None:
+    from integrations.browser import detect_agent_browser, load_browser_policy  # noqa: PLC0415
+
+    ok, bin_path, version = detect_agent_browser()
+    policy = load_browser_policy(get_seyran_home())
+    table = Table(title="Seyran Browser (MCP)")
+    table.add_column("Componente", style="cyan")
+    table.add_column("Estado")
+    table.add_row("agent-browser", f"{version} ({bin_path})" if ok else "No encontrado")
+    table.add_row("Perfil MCP", policy.tools_profile)
+    table.add_row("Redes privadas", "Permitidas" if policy.allow_private_networks else "Bloqueadas")
+    table.add_row(
+        "Allowlist dominios",
+        ", ".join(policy.allowed_domains) if policy.allowed_domains else "(vacía — todo bloqueado)",
+    )
+    table.add_row("Acciones bloqueadas", ", ".join(policy.blocked_actions))
+    console.print(table)
+
+
+@browser_group.command("allow", help="Agrega un dominio a la allowlist del navegador.")
+@click.argument("domain")
+def browser_allow(domain: str) -> None:
+    from integrations.browser.policy import (  # noqa: PLC0415
+        load_browser_policy,
+        normalize_domain,
+        save_browser_policy,
+    )
+
+    norm = normalize_domain(domain)
+    if not norm:
+        raise click.ClickException("Dominio inválido.")
+    home = get_seyran_home()
+    policy = load_browser_policy(home)
+    if norm not in policy.allowed_domains:
+        policy.allowed_domains.append(norm)
+    path = save_browser_policy(policy, home=home)
+    console.print(f"[green]Dominio permitido:[/green] {norm} (política en {path})")
+
+
+@browser_group.command("deny", help="Elimina un dominio de la allowlist del navegador.")
+@click.argument("domain")
+def browser_deny(domain: str) -> None:
+    from integrations.browser.policy import (  # noqa: PLC0415
+        load_browser_policy,
+        normalize_domain,
+        save_browser_policy,
+    )
+
+    norm = normalize_domain(domain)
+    home = get_seyran_home()
+    policy = load_browser_policy(home)
+    policy.allowed_domains = [d for d in policy.allowed_domains if normalize_domain(d) != norm]
+    path = save_browser_policy(policy, home=home)
+    console.print(f"[yellow]Dominio removido:[/yellow] {norm} (política en {path})")
+
+
+@browser_group.command("mcp-config", help="Imprime configuración JSON stdio para clientes MCP.")
+def browser_mcp_config() -> None:
+    import json  # noqa: PLC0415
+
+    from integrations.browser import build_mcp_stdio_config, load_browser_policy  # noqa: PLC0415
+
+    home = get_seyran_home()
+    cfg = build_mcp_stdio_config(load_browser_policy(home), home=home)
+    console.print(json.dumps(cfg, indent=2, ensure_ascii=False))
+
+
+@browser_group.command("fetch", help="Obtiene una URL permitida como dato no confiable.")
+@click.argument("url")
+def browser_fetch(url: str) -> None:
+    from integrations.browser import fetch_page_snapshot, load_browser_policy  # noqa: PLC0415
+
+    home = get_seyran_home()
+    res = fetch_page_snapshot(url, policy=load_browser_policy(home), home=home)
+    if not res.ok:
+        raise click.ClickException(res.error or "No se pudo leer la URL.")
+    for warn in res.injection_warnings:
+        console.print(f"[yellow]Alerta anti-inyección:[/yellow] {warn}")
+    console.print(res.wrapped_content)
+
+
+@browser_group.command("summarize", help="Resume una URL permitida usando el modelo local.")
+@click.argument("url")
+def browser_summarize(url: str) -> None:
+    from integrations.browser import load_browser_policy, summarize_url  # noqa: PLC0415
+
+    home = get_seyran_home()
+    res = summarize_url(
+        url,
+        policy=load_browser_policy(home),
+        identity=load_identity(home),
+        runtime=load_runtime(home),
+        home=home,
+    )
+    for warn in res.injection_warnings:
+        console.print(f"[yellow]Alerta anti-inyección:[/yellow] {warn}")
+    if not res.ok:
+        raise click.ClickException(res.error or "No se pudo resumir la URL.")
+    console.print(f"[dim]({res.model})[/dim] {res.summary}")
+
+
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
 @click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
 @click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")

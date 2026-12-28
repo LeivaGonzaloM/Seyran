@@ -62,7 +62,7 @@ Repository = "https://github.com/LeivaGonzaloM/Seyran"
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["seyran"]
+packages = ["seyran", "integrations"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
