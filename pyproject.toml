@@ -38,6 +38,14 @@ dependencies = [
 openjarvis = [
     "OpenJarvis @ git+https://github.com/open-jarvis/OpenJarvis.git@5e15339ef6ff509e560296f92c62a61881e71bf5",
 ]
+voice = [
+    "faster-whisper>=1.0",
+    "av>=11,<19",
+    "kokoro>=0.9",
+    "soundfile>=0.12",
+    "sounddevice>=0.5",
+    "numpy>=1.24",
+]
 dev = [
     "pytest>=8.2",
     "ruff>=0.6",

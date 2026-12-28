@@ -24,6 +24,11 @@ from seyran.history import DEFAULT_SESSION_ID, load_messages
 from seyran.onboarding import run_onboarding
 from seyran.openjarvis_bridge import inspect_openjarvis
 from seyran.paths import get_seyran_home
+from seyran.voice import (
+    detect_voice_capabilities,
+    list_voices,
+    synthesize_speech,
+)
 from seyran.web_console import run_console
 
 console = Console()
@@ -323,6 +328,123 @@ def config_set_master(
         identity.master.preferences = preferences.strip()
     path = save_identity(identity, home=home)
     console.print(f"[green]Contexto del Maestro actualizado en {path}.[/green]")
+
+
+@cli.group("voice", help="Gestiona voz local (STT faster-whisper y TTS Kokoro/fallback).")
+def voice_group() -> None:
+    """Voice discovery, selection, and local synthesis testing."""
+
+
+@voice_group.command("status", help="Muestra disponibilidad de STT/TTS local.")
+def voice_status() -> None:
+    identity = load_identity(get_seyran_home())
+    caps = detect_voice_capabilities(identity.language)
+    table = Table(title="Seyran Voice Status")
+    table.add_column("Componente", style="cyan")
+    table.add_column("Estado")
+    table.add_row(
+        "Backend configurado", f"{identity.voice_backend} (voice={identity.voice_id or 'auto'})"
+    )
+    table.add_row("Idioma / STT model", f"{identity.language} / {identity.stt_model}")
+    table.add_row("Kokoro instalado", "Sí" if caps.kokoro_installed else "No")
+    table.add_row("faster-whisper instalado", "Sí" if caps.faster_whisper_installed else "No")
+    table.add_row("espeak-ng en PATH", "Sí" if caps.espeak_ng_installed else "No")
+    table.add_row("ffmpeg en PATH", "Sí" if caps.ffmpeg_installed else "No")
+    table.add_row("macOS say fallback", "Sí" if caps.macos_say_available else "No")
+    table.add_row("OpenJarvis kokoro_tts", "OK" if caps.openjarvis_tts_loaded else "No disponible")
+    table.add_row(
+        "OpenJarvis faster_whisper", "OK" if caps.openjarvis_speech_loaded else "No disponible"
+    )
+    console.print(table)
+    for note in caps.notes:
+        console.print(f"[yellow]Nota:[/yellow] {note}")
+
+
+@voice_group.command("list", help="Lista voces Kokoro y fallbacks locales disponibles.")
+@click.option("--lang", "language", default=None, help="Filtra por idioma (ej. es, en, pt).")
+@click.option("--no-fallbacks", is_flag=True, help="Mostrar solo voces Kokoro.")
+def voice_list(language: str | None, no_fallbacks: bool) -> None:
+    voices = list_voices(language=language, include_fallbacks=not no_fallbacks)
+    if not voices:
+        console.print("[yellow]No se encontraron voces para ese filtro.[/yellow]")
+        return
+    table = Table(title="Voces disponibles")
+    table.add_column("ID", style="cyan")
+    table.add_column("Backend")
+    table.add_column("Idioma")
+    table.add_column("Disponible")
+    table.add_column("Descripción")
+    for v in voices:
+        table.add_row(
+            v.voice_id,
+            v.backend,
+            v.language,
+            "Sí" if v.available_now else "Requiere extra",
+            v.description,
+        )
+    console.print(table)
+
+
+@voice_group.command("set", help="Configura y persiste la voz local del agente.")
+@click.argument("voice_id")
+@click.option(
+    "--backend",
+    type=click.Choice(["kokoro", "macos-say", "espeak-ng"], case_sensitive=False),
+    default=None,
+    help="Backend TTS a usar.",
+)
+@click.option("--language", default=None, help="Idioma principal (ej. es, en).")
+@click.option("--stt-model", default=None, help="Tamaño modelo faster-whisper (ej. base, small).")
+def voice_set(
+    voice_id: str,
+    backend: str | None,
+    language: str | None,
+    stt_model: str | None,
+) -> None:
+    home = get_seyran_home()
+    identity = load_identity(home)
+    identity.voice_id = voice_id.strip()
+    if backend is not None:
+        identity.voice_backend = backend.lower()
+    if language is not None:
+        identity.language = language.strip()
+    if stt_model is not None:
+        identity.stt_model = stt_model.strip()
+    path = save_identity(identity, home=home)
+    console.print(
+        f"[green]Voz actualizada:[/green] {identity.voice_backend} / {identity.voice_id} "
+        f"(idioma={identity.language}, stt={identity.stt_model}) en {path}"
+    )
+
+
+@voice_group.command("test", help="Prueba la síntesis TTS local en el idioma configurado.")
+@click.argument("text", required=False, default=None)
+@click.option(
+    "--out", "output_file", type=click.Path(dir_okay=False), default=None, help="Guardar audio."
+)
+@click.option("--no-fallback", is_flag=True, help="No usar fallback del sistema operativo.")
+def voice_test(text: str | None, output_file: str | None, no_fallback: bool) -> None:
+    from pathlib import Path  # noqa: PLC0415
+
+    identity = load_identity(get_seyran_home())
+    phrase = text or f"Hola, soy {identity.agent_name}. Prueba de voz local completada."
+    out_path = Path(output_file).expanduser().resolve() if output_file else None
+    result = synthesize_speech(
+        phrase,
+        identity=identity,
+        output_path=out_path,
+        allow_fallback=not no_fallback,
+    )
+    for warn in result.warnings:
+        console.print(f"[yellow]Aviso:[/yellow] {warn}")
+    if not result.ok:
+        raise click.ClickException(result.error or "La prueba de voz falló.")
+    console.print(
+        f"[green]OK[/green] backend={result.backend_used} voz={result.voice_id} "
+        f"bytes={result.audio_bytes_len} fallback={result.fallback_used}"
+    )
+    if result.output_path:
+        console.print(f"Audio guardado en: {result.output_path}")
 
 
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")

@@ -2,7 +2,7 @@
 
 Capa desacoplada, neutra y *local-first* construida sobre **OpenJarvis** (`Apache-2.0`), pensada para ejecutarse en macOS, Linux y Windows (WSL2).
 
-> **Estado actual:** Fase 2 (Consola y canales locales) completada — CLI `seyran`, chat en terminal con historial local, consola web en puerto libre sobre `127.0.0.1`, integración fijada con OpenJarvis, detector/auto-optimizador de hardware y onboarding neutro fuera del repositorio. Consulta la arquitectura completa en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Estado actual:** Fase 3 (Identidad y voz) completada — CLI `seyran`, chat en terminal con historial local, consola web en puerto libre sobre `127.0.0.1`, comandos y adaptador de voz local (`faster-whisper` + `Kokoro` vía OpenJarvis con fallback del SO), detector/auto-optimizador de hardware y onboarding neutro fuera del repositorio. Consulta la arquitectura completa en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requisitos
 
@@ -33,6 +33,10 @@ uv run seyran tune --apply
 uv run seyran config show
 uv run seyran config set-name "MiAgente"
 uv run seyran config set-master --name "Usuario" --role "Ingeniería" --projects "ProyectoA,ProyectoB"
+uv run seyran voice status
+uv run seyran voice list --lang es
+uv run seyran voice set ef_dora --backend kokoro --language es
+uv run seyran voice test
 ```
 
 Todos los datos personales (`identity.toml`, `channels.toml`, `runtime.toml`, sesiones y credenciales) se almacenan **fuera del repositorio** en `~/.seyran/` (o `$SEYRAN_HOME`) con permisos restrictivos.

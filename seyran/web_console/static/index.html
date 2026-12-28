@@ -176,6 +176,21 @@
       </section>
 
       <section class="card">
+        <h2>Voz Local (STT / TTS)</h2>
+        <div class="field"><label>Backend TTS</label>
+          <select id="voiceBackend">
+            <option value="kokoro">kokoro (OpenJarvis)</option>
+            <option value="macos-say">macos-say (fallback)</option>
+            <option value="espeak-ng">espeak-ng (fallback)</option>
+          </select>
+        </div>
+        <div class="field"><label>Voz (voice_id)</label><input id="voiceId" placeholder="ef_dora" /></div>
+        <div class="field"><label>Modelo STT (faster-whisper)</label><input id="sttModel" value="small" /></div>
+        <button type="button" id="saveVoiceBtn">Guardar voz</button>
+        <div class="note" id="voiceNote"></div>
+      </section>
+
+      <section class="card">
         <h2>Conectores (bajo demanda)</h2>
         <div id="connectorsBox"></div>
         <div class="note">Las credenciales nunca se ingresan por chat ni se guardan en el repositorio.</div>
@@ -262,6 +277,10 @@
       document.getElementById("idProjects").value = (data.identity.master.projects || []).join(", ");
       document.getElementById("idPrefs").value = data.identity.master.preferences || "";
 
+      document.getElementById("voiceBackend").value = data.identity.voice_backend || "kokoro";
+      document.getElementById("voiceId").value = data.identity.voice_id || "";
+      document.getElementById("sttModel").value = data.identity.stt_model || "small";
+
       const cBox = document.getElementById("connectorsBox");
       cBox.replaceChildren();
       for (const [key, label] of CONNECTOR_LABELS) {
@@ -329,6 +348,16 @@
       await api("/api/config/identity", { method: "POST", body: JSON.stringify(payload) });
       document.getElementById("idNote").textContent = "Identidad guardada fuera del repo.";
       await loadStatus();
+    });
+
+    document.getElementById("saveVoiceBtn").addEventListener("click", async () => {
+      const payload = {
+        voice_backend: document.getElementById("voiceBackend").value,
+        voice_id: document.getElementById("voiceId").value.trim(),
+        stt_model: document.getElementById("sttModel").value.trim() || "small",
+      };
+      await api("/api/voice", { method: "POST", body: JSON.stringify(payload) });
+      document.getElementById("voiceNote").textContent = "Configuración de voz guardada.";
     });
 
     document.getElementById("saveConnectorsBtn").addEventListener("click", async () => {

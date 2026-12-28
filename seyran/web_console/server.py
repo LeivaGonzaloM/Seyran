@@ -38,6 +38,7 @@ from seyran.history import (
 from seyran.llm_client import chat_completion, check_ollama
 from seyran.openjarvis_bridge import inspect_openjarvis
 from seyran.paths import get_seyran_home
+from seyran.voice import detect_voice_capabilities, list_voices
 
 ALLOWED_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 TOKEN_COOKIE_NAME = "seyran_session_token"
@@ -93,6 +94,13 @@ class ConnectorsUpdateRequest(BaseModel):
 class TuneRequest(BaseModel):
     apply: bool = False
     prefer_voice: bool = False
+
+
+class VoiceUpdateRequest(BaseModel):
+    voice_backend: str = Field(default="kokoro", pattern=r"^(kokoro|macos-say|espeak-ng)$")
+    voice_id: str = Field(default="", max_length=120)
+    stt_model: str = Field(default="small", max_length=40)
+    language: str | None = Field(default=None, min_length=2, max_length=16)
 
 
 def _is_allowed_request_host(request: Request) -> bool:
@@ -334,6 +342,54 @@ def create_app(
                 "warnings": profile.warnings,
                 "rationale": profile.rationale,
             },
+        }
+
+    @app.get("/api/voice", dependencies=[Depends(require_token)])
+    def api_get_voice() -> dict[str, Any]:
+        h = app.state.seyran_home
+        identity = load_identity(h)
+        caps = detect_voice_capabilities(identity.language)
+        voices = list_voices(language=identity.language)
+        return {
+            "voice_backend": identity.voice_backend,
+            "voice_id": identity.voice_id,
+            "stt_model": identity.stt_model,
+            "language": identity.language,
+            "capabilities": {
+                "kokoro_installed": caps.kokoro_installed,
+                "faster_whisper_installed": caps.faster_whisper_installed,
+                "espeak_ng_installed": caps.espeak_ng_installed,
+                "macos_say_available": caps.macos_say_available,
+                "notes": caps.notes,
+            },
+            "voices": [
+                {
+                    "voice_id": v.voice_id,
+                    "backend": v.backend,
+                    "language": v.language,
+                    "available_now": v.available_now,
+                    "description": v.description,
+                }
+                for v in voices
+            ],
+        }
+
+    @app.post("/api/voice", dependencies=[Depends(require_token)])
+    def api_update_voice(req: VoiceUpdateRequest) -> dict[str, Any]:
+        h = app.state.seyran_home
+        identity = load_identity(h)
+        identity.voice_backend = req.voice_backend
+        identity.voice_id = req.voice_id.strip()
+        identity.stt_model = req.stt_model.strip()
+        if req.language is not None:
+            identity.language = req.language.strip()
+        save_identity(identity, home=h)
+        return {
+            "ok": True,
+            "voice_backend": identity.voice_backend,
+            "voice_id": identity.voice_id,
+            "stt_model": identity.stt_model,
+            "language": identity.language,
         }
 
     return app
