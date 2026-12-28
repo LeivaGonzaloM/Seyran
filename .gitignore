@@ -1,0 +1,73 @@
+# Secrets & credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+token*.json
+
+# Private runtime state (must live outside the repo, guarded here as well)
+.seyran/
+whatsapp_auth/
+auth_state/
+baileys_auth/
+sessions/
+chats/
+history/
+memory/
+logs/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+audit.jsonl
+
+# Model weights & audio artifacts
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.wav
+*.mp3
+*.m4a
+models/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+.venv/
+venv/
+venvs/
+
+# Node / JS
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# Installed external skills (managed via skills/skills.lock)
+skills/installed/
+skills/cache/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
