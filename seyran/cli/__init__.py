@@ -825,6 +825,67 @@ def audit_cmd(limit: int) -> None:
         console.print(f"[dim]{ts}[/dim] {ev.get('event_type')}: {ev.get('detail')}")
 
 
+@cli.command("export", help="Exporta y cifra el estado privado de Seyran fuera del repo.")
+@click.argument("output_file", type=click.Path(dir_okay=False))
+@click.option(
+    "--password",
+    prompt=True,
+    hide_input=True,
+    confirmation_prompt=True,
+    help="Contraseña de cifrado (mínimo 8 caracteres).",
+)
+def export_cmd(output_file: str, password: str) -> None:
+    from pathlib import Path  # noqa: PLC0415
+
+    from seyran.backup import export_backup  # noqa: PLC0415
+
+    try:
+        out = export_backup(get_seyran_home(), Path(output_file).expanduser().resolve(), password)
+    except (ValueError, FileNotFoundError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"[green]Respaldo cifrado creado en:[/green] {out}")
+
+
+@cli.command("import", help="Importa y descifra un respaldo creado con 'seyran export'.")
+@click.argument("input_file", type=click.Path(exists=True, dir_okay=False))
+@click.option("--password", prompt=True, hide_input=True, help="Contraseña del respaldo.")
+def import_cmd(input_file: str, password: str) -> None:
+    from pathlib import Path  # noqa: PLC0415
+
+    from seyran.backup import import_backup  # noqa: PLC0415
+
+    try:
+        extracted = import_backup(
+            Path(input_file).expanduser().resolve(),
+            get_seyran_home(),
+            password,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"[green]Respaldo restaurado ({len(extracted)} elementos).[/green]")
+
+
+@cli.command("update", help="Comprueba estado de actualización sin sobrescribir el núcleo.")
+def update_cmd() -> None:
+    import subprocess  # noqa: PLC0415
+
+    from seyran.paths import get_repo_root  # noqa: PLC0415
+
+    root = get_repo_root()
+    proc = subprocess.run(
+        ["git", "status", "--short", "--branch"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    console.print(proc.stdout.strip() or "Repositorio limpio.")
+    console.print(
+        "[dim]Para actualizar de forma segura: git pull --ff-only && "
+        "uv sync --python 3.12 --extra openjarvis --extra dev[/dim]"
+    )
+
+
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
 @click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
 @click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")
