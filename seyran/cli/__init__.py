@@ -782,6 +782,49 @@ def whatsapp_pair_cmd(accept_tos_risk: bool) -> None:
     console.print(f"OpenJarvis Baileys disponible: {info['openjarvis_baileys_available']}")
 
 
+@cli.command("ingest", help="Ingiere una URL o archivo local como dato no confiable.")
+@click.argument("source")
+def ingest_cmd(source: str) -> None:
+    from integrations.browser import load_browser_policy  # noqa: PLC0415
+    from seyran.self_improver import ingest_resource  # noqa: PLC0415
+
+    home = get_seyran_home()
+    res = ingest_resource(source, browser_policy=load_browser_policy(home), home=home)
+    if not res.ok:
+        raise click.ClickException(res.error or "No se pudo ingerir el recurso.")
+    for warn in res.injection_warnings:
+        console.print(f"[yellow]Alerta anti-inyección:[/yellow] {warn}")
+    console.print(f"[green]Ingerido como dato no confiable en:[/green] {res.artifact_path}")
+
+
+@cli.command("rollback", help="Revierte una propuesta de auto-mejora por ID.")
+@click.argument("proposal_id")
+def rollback_cmd(proposal_id: str) -> None:
+    from seyran.self_improver import rollback_proposal  # noqa: PLC0415
+
+    try:
+        ok = rollback_proposal(proposal_id, home=get_seyran_home())
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if not ok:
+        raise click.ClickException(f"Propuesta '{proposal_id}' no encontrada.")
+    console.print(f"[yellow]Rollback completado para:[/yellow] {proposal_id}")
+
+
+@cli.command("audit", help="Muestra eventos recientes de auditoría local.")
+@click.option("--limit", default=20, type=int)
+def audit_cmd(limit: int) -> None:
+    from seyran.security import read_audit_events  # noqa: PLC0415
+
+    events = read_audit_events(limit=limit, home=get_seyran_home())
+    if not events:
+        console.print("[dim]No hay eventos de auditoría registrados.[/dim]")
+        return
+    for ev in events:
+        ts = str(ev.get("timestamp", ""))[:19]
+        console.print(f"[dim]{ts}[/dim] {ev.get('event_type')}: {ev.get('detail')}")
+
+
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
 @click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
 @click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")
