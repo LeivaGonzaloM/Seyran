@@ -1,0 +1,7 @@
+[profile]
+id = "science"
+enabled_by_default = false
+description = "Scientific research skills (installed on demand from skills.lock into isolated venv)."
+skills = [
+    "scientific-agent-skills",
+]

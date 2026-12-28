@@ -60,6 +60,14 @@ def get_memory_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "memory"
 
 
+def get_skills_state_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "skills.toml"
+
+
+def get_skills_install_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "skills"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 

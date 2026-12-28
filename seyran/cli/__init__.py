@@ -636,6 +636,76 @@ def memory_forget_cmd(item_id: str) -> None:
         raise click.ClickException(f"No existe la entrada '{item_id}'.")
 
 
+@cli.group("skills", help="Gestiona perfiles de skills, carga progresiva y skills.lock.")
+def skills_group() -> None:
+    """Skills management backed by skills/skills.lock."""
+
+
+@skills_group.command("list", help="Lista entradas registradas en skills/skills.lock.")
+def skills_list_cmd() -> None:
+    from seyran.skills import load_lockfile, load_skills_state  # noqa: PLC0415
+
+    state = load_skills_state(get_seyran_home())
+    entries = load_lockfile()
+    table = Table(title=f"Seyran Skills (activos: {', '.join(state.active_profiles) or 'ninguno'})")
+    table.add_column("ID", style="cyan")
+    table.add_column("Perfil")
+    table.add_column("Licencia")
+    table.add_column("Commit")
+    table.add_column("Estado")
+    for e in entries:
+        active_flag = "activo" if e.profile in state.active_profiles else "inactivo"
+        table.add_row(
+            e.id, f"{e.profile} ({active_flag})", e.license, e.commit[:10], e.install_status
+        )
+    console.print(table)
+
+
+@skills_group.command(
+    "enable", help="Activa un perfil de skills (core, science, security, design)."
+)
+@click.argument("profile")
+@click.option(
+    "--confirm-authorized-defensive",
+    is_flag=True,
+    help="Confirma uso defensivo autorizado sobre objetivos propios (requerido para 'security').",
+)
+def skills_enable_cmd(profile: str, confirm_authorized_defensive: bool) -> None:
+    from seyran.skills import enable_profile  # noqa: PLC0415
+
+    try:
+        state = enable_profile(
+            profile,
+            confirm_authorized_defensive=confirm_authorized_defensive,
+            home=get_seyran_home(),
+        )
+    except (ValueError, PermissionError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"[green]Perfiles activos:[/green] {', '.join(state.active_profiles)}")
+
+
+@skills_group.command("disable", help="Desactiva un perfil de skills.")
+@click.argument("profile")
+def skills_disable_cmd(profile: str) -> None:
+    from seyran.skills import disable_profile  # noqa: PLC0415
+
+    state = disable_profile(profile, home=get_seyran_home())
+    console.print(
+        f"[yellow]Perfiles activos:[/yellow] {', '.join(state.active_profiles) or '(ninguno)'}"
+    )
+
+
+@skills_group.command(
+    "index", help="Muestra el índice liviano progresivo dentro del tope de tokens."
+)
+def skills_index_cmd() -> None:
+    from seyran.skills import build_progressive_index  # noqa: PLC0415
+
+    idx, count = build_progressive_index(home=get_seyran_home())
+    console.print(idx)
+    console.print(f"[dim]Entradas incluidas: {count}[/dim]")
+
+
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
 @click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
 @click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")

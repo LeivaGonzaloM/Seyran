@@ -1,0 +1,7 @@
+[profile]
+id = "design"
+enabled_by_default = false
+description = "Visual and diagram design skills (extends diagram-design in core)."
+skills = [
+    "diagram-design",
+]

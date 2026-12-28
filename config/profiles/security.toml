@@ -1,0 +1,9 @@
+[profile]
+id = "security"
+enabled_by_default = false
+requires_authorization_confirmation = true
+defensive_subset_only_by_default = true
+description = "Defensive cybersecurity skills (disabled by default; requires explicit authorization confirmation for owned targets)."
+skills = [
+    "anthropic-cybersecurity-skills",
+]
