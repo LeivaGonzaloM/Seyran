@@ -44,7 +44,9 @@ class OpenVikingClient:
         owns = self._client is None
         http = self._client or httpx.Client(timeout=self._timeout)
         try:
-            resp = http.get(f"{self.base_url}/health", headers=self._headers(), timeout=self._timeout)
+            resp = http.get(
+                f"{self.base_url}/health", headers=self._headers(), timeout=self._timeout
+            )
             return resp.status_code < 400
         except Exception:
             return False

@@ -706,6 +706,82 @@ def skills_index_cmd() -> None:
     console.print(f"[dim]Entradas incluidas: {count}[/dim]")
 
 
+@cli.command("connect", help="Genera un borrador de conector bajo demanda con escaneo estático.")
+@click.argument("target")
+def connect_cmd(target: str) -> None:
+    from seyran.connector_builder import build_connector_proposal  # noqa: PLC0415
+
+    proposal = build_connector_proposal(target, home=get_seyran_home(), write_draft=True)
+    console.print(f"[bold]Propuesta de conector:[/bold] {proposal.name}")
+    console.print(f"  Rama sugerida: {proposal.branch_name}")
+    console.print(f"  Borrador:      {proposal.adapter_path}")
+    console.print(
+        f"  Credencial:    variable de entorno {proposal.env_var} (nunca en chat ni repo)"
+    )
+    if proposal.scan_findings:
+        console.print(f"[red]Hallazgos escaneo:[/red] {', '.join(proposal.scan_findings)}")
+    else:
+        console.print("[green]Escaneo estático limpio.[/green]")
+    console.print(f"[yellow]Confirmación humana requerida.[/yellow] {proposal.notes}")
+
+
+@cli.command("providers", help="Lista disponibilidad de conectores externos opcionales.")
+def providers_cmd() -> None:
+    from integrations.providers import detect_providers  # noqa: PLC0415
+
+    table = Table(title="Conectores externos (bajo demanda)")
+    table.add_column("Proveedor", style="cyan")
+    table.add_column("Tipo")
+    table.add_column("Disponible")
+    table.add_column("Detalle")
+    for p in detect_providers():
+        table.add_row(p.name, p.kind, "Sí" if p.available else "No", p.detail)
+    console.print(table)
+
+
+@cli.group("whatsapp", help="Canal WhatsApp de doble número (master_phone / agent_phone).")
+def whatsapp_group() -> None:
+    """Dual-number WhatsApp commands wrapped around OpenJarvis channels."""
+
+
+@whatsapp_group.command("status", help="Muestra configuración local del canal WhatsApp.")
+def whatsapp_status_cmd() -> None:
+    from integrations.whatsapp import list_outbound_queue  # noqa: PLC0415
+
+    home = get_seyran_home()
+    cfg = load_channels(home)
+    queued = list_outbound_queue(home=home)
+    table = Table(title="Seyran WhatsApp")
+    table.add_column("Parámetro", style="cyan")
+    table.add_column("Estado")
+    table.add_row("Habilitado", "Sí" if cfg.enabled else "No (desactivado por defecto)")
+    table.add_row("Adaptador", cfg.adapter)
+    table.add_row("master_phone", "Configurado" if cfg.master_phone else "Sin definir")
+    table.add_row("agent_phone", "Configurado" if cfg.agent_phone else "Sin definir")
+    table.add_row("Allowlist estricta", "Sí" if cfg.strict_whitelist else "No")
+    table.add_row("Admin en canal reporte", "Sí" if cfg.report_channel_admin else "No")
+    table.add_row("Cola saliente pendiente", str(len(queued)))
+    console.print(table)
+
+
+@whatsapp_group.command("pair", help="Prepara el emparejamiento seguro por QR fuera del repo.")
+@click.option("--accept-tos-risk", is_flag=True, help="Confirma aviso de riesgo de Baileys.")
+def whatsapp_pair_cmd(accept_tos_risk: bool) -> None:
+    from integrations.whatsapp import TOS_WARNING, prepare_pairing  # noqa: PLC0415
+
+    home = get_seyran_home()
+    cfg = load_channels(home)
+    if cfg.adapter == "baileys" and not accept_tos_risk:
+        console.print(f"[yellow]{TOS_WARNING}[/yellow]")
+        raise click.ClickException(
+            "Vuelve a ejecutar con --accept-tos-risk para confirmar el emparejamiento QR."
+        )
+    info = prepare_pairing(cfg, home=home)
+    console.print(f"[green]Directorio de sesión preparado:[/green] {info['auth_dir']}")
+    console.print(f"Adaptador: {info['adapter']}")
+    console.print(f"OpenJarvis Baileys disponible: {info['openjarvis_baileys_available']}")
+
+
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
 @click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
 @click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")

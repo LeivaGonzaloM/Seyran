@@ -68,6 +68,18 @@ def get_skills_install_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "skills"
 
 
+def get_whatsapp_auth_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "whatsapp_auth"
+
+
+def get_queue_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "queue"
+
+
+def get_self_improve_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "self_improve"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 
