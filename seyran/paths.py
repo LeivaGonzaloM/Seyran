@@ -56,6 +56,10 @@ def get_agent_browser_config_path(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "agent-browser.json"
 
 
+def get_memory_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "memory"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 

@@ -15,11 +15,11 @@ token*.json
 whatsapp_auth/
 auth_state/
 baileys_auth/
-sessions/
-chats/
-history/
-memory/
-logs/
+/sessions/
+/chats/
+/history/
+/memory/
+/logs/
 *.log
 *.sqlite
 *.sqlite3

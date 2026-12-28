@@ -554,6 +554,88 @@ def browser_summarize(url: str) -> None:
     console.print(f"[dim]({res.model})[/dim] {res.summary}")
 
 
+@cli.group("memory", help="Memoria local nativa y adaptador opcional OpenViking (HTTP).")
+def memory_group() -> None:
+    """Memory commands (works fully without OpenViking)."""
+
+
+@memory_group.command("status", help="Muestra estado de memoria nativa y OpenViking opcional.")
+def memory_status_cmd() -> None:
+    from integrations.memory import get_memory_status  # noqa: PLC0415
+
+    st = get_memory_status(get_seyran_home())
+    table = Table(title="Seyran Memory")
+    table.add_column("Componente", style="cyan")
+    table.add_column("Estado")
+    table.add_row("Backend activo", st.active_backend)
+    table.add_row("OpenJarvis nativo", "OK" if st.openjarvis_native_ready else "No disponible")
+    table.add_row("Entradas locales", str(st.native_count))
+    table.add_row("OpenViking habilitado", "Sí" if st.openviking_enabled else "No (opcional)")
+    table.add_row("OpenViking URL", st.openviking_url or "(no configurada)")
+    table.add_row("OpenViking accesible", "Sí" if st.openviking_reachable else "No")
+    table.add_row("Fallback nativo activo", "Sí" if st.fallback_active else "No")
+    console.print(table)
+
+
+@memory_group.command("remember", help="Guarda un hecho en la memoria activa.")
+@click.argument("text")
+@click.option("--tag", "tags", multiple=True, help="Etiqueta opcional (repetible).")
+def memory_remember_cmd(text: str, tags: tuple[str, ...]) -> None:
+    from integrations.memory import get_memory_store  # noqa: PLC0415
+
+    store, used_fallback = get_memory_store(get_seyran_home())
+    item = store.remember(text, tags=list(tags))
+    if used_fallback:
+        console.print("[yellow]OpenViking no disponible; usando fallback nativo.[/yellow]")
+    console.print(f"[green]Guardado[/green] id={item.item_id} backend={item.source}")
+
+
+@memory_group.command("recall", help="Busca en la memoria activa.")
+@click.argument("query")
+@click.option("--limit", default=10, type=int)
+def memory_recall_cmd(query: str, limit: int) -> None:
+    from integrations.memory import get_memory_store  # noqa: PLC0415
+
+    store, used_fallback = get_memory_store(get_seyran_home())
+    items = store.recall(query, limit=limit)
+    if used_fallback:
+        console.print("[yellow]OpenViking no disponible; usando fallback nativo.[/yellow]")
+    if not items:
+        console.print("[dim]Sin coincidencias.[/dim]")
+        return
+    for item in items:
+        tag_str = f" [{', '.join(item.tags)}]" if item.tags else ""
+        console.print(f"[cyan]{item.item_id}[/cyan]{tag_str}: {item.content}")
+
+
+@memory_group.command("list", help="Lista entradas guardadas en memoria.")
+@click.option("--limit", default=20, type=int)
+def memory_list_cmd(limit: int) -> None:
+    from integrations.memory import get_memory_store  # noqa: PLC0415
+
+    store, _ = get_memory_store(get_seyran_home())
+    items = store.list_items(limit=limit)
+    if not items:
+        console.print("[dim]Memoria vacía.[/dim]")
+        return
+    for item in items:
+        tag_str = f" [{', '.join(item.tags)}]" if item.tags else ""
+        console.print(f"[cyan]{item.item_id}[/cyan]{tag_str}: {item.content}")
+
+
+@memory_group.command("forget", help="Elimina una entrada de memoria por ID.")
+@click.argument("item_id")
+def memory_forget_cmd(item_id: str) -> None:
+    from integrations.memory import get_memory_store  # noqa: PLC0415
+
+    store, _ = get_memory_store(get_seyran_home())
+    ok = store.forget(item_id)
+    if ok:
+        console.print(f"[yellow]Eliminado[/yellow] id={item_id}")
+    else:
+        raise click.ClickException(f"No existe la entrada '{item_id}'.")
+
+
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
 @click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
 @click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")
