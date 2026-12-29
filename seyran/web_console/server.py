@@ -598,7 +598,11 @@ def create_app(
 
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     def api_chat(req: ChatRequest) -> dict[str, Any]:
-        from seyran.web_search import search_web, should_search_web  # noqa: PLC0415
+        from seyran.web_search import (  # noqa: PLC0415
+            fetch_weather_context,
+            search_web,
+            should_search_web,
+        )
 
         h = app.state.seyran_home
         identity = load_identity(h)
@@ -608,13 +612,18 @@ def create_app(
             messages = [{"role": e.role, "content": e.content} for e in past]
             user_prompt = req.message
             web_hits: list[dict[str, str]] = []
-            if req.use_web and should_search_web(req.message):
-                ws = search_web(req.message, max_results=4)
-                if ws.ok and ws.hits:
+            if req.use_web:
+                ws = fetch_weather_context(req.message)
+                if ws is None and should_search_web(req.message):
+                    ws = search_web(req.message, max_results=4)
+                if ws is not None and ws.ok and ws.hits:
                     web_hits = [{"title": x.title, "url": x.url} for x in ws.hits]
                     user_prompt = (
                         f"{req.message}\n\n"
-                        "Resultados de búsqueda en internet en tiempo real:\n"
+                        "INSTRUCCIÓN IMPORTANTE: Ya se consultaron datos reales de internet "
+                        "en tiempo real. Respondé directamente en español usando estos datos "
+                        "y cifras concretas, citando la fuente. NO digas que no tienes acceso "
+                        "a internet.\n\n"
                         f"{ws.wrapped_context}"
                     )
             messages.append({"role": "user", "content": user_prompt})
