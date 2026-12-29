@@ -23,32 +23,144 @@
       --warn: #e5b84b;
       --err: #e86b6b;
       --radius: 14px;
-      --glass: rgba(12, 12, 16, 0.86);
-      --stage-bg: rgba(8, 8, 11, 0.42);
-      --input-bg: #0a0a0e;
+      --glass: rgba(18, 17, 22, 0.54);
+      --glass-strong: rgba(20, 19, 25, 0.68);
+      --specular: inset 0 1px 0 rgba(255, 240, 200, 0.16), inset 0 -1px 0 rgba(212, 175, 55, 0.08);
+      --stage-bg: rgba(8, 8, 11, 0.24);
+      --input-bg: rgba(10, 10, 14, 0.58);
       --grid-line: rgba(212, 175, 55, 0.032);
     }
     html[data-theme="light"] {
       color-scheme: light;
       --obsidian: #f6f2e9;
       --surface: #efe9db;
-      --panel: #ffffff;
-      --panel-2: #faf6ec;
+      --panel: rgba(255, 255, 255, 0.62);
+      --panel-2: rgba(250, 246, 236, 0.72);
       --gold: #a87f1d;
       --gold-bright: #8a6410;
       --gold-dim: rgba(168, 127, 29, 0.25);
-      --gold-glow: rgba(168, 127, 29, 0.11);
-      --border: rgba(168, 127, 29, 0.28);
+      --gold-glow: rgba(168, 127, 29, 0.12);
+      --border: rgba(168, 127, 29, 0.26);
       --border-soft: rgba(40, 32, 18, 0.10);
       --text: #1c1812;
       --muted: #6e6350;
       --ok: #1f8a5b;
       --warn: #a0700a;
       --err: #b83737;
-      --glass: rgba(250, 246, 236, 0.88);
-      --stage-bg: rgba(246, 242, 233, 0.55);
-      --input-bg: #ffffff;
+      --glass: rgba(255, 252, 245, 0.58);
+      --glass-strong: rgba(255, 252, 245, 0.74);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 -1px 0 rgba(168, 127, 29, 0.10);
+      --stage-bg: rgba(246, 242, 233, 0.32);
+      --input-bg: rgba(255, 255, 255, 0.72);
       --grid-line: rgba(168, 127, 29, 0.075);
+    }
+    /* Apple Liquid Glass refinement */
+    .nav-rail, .telemetry-rail, .topbar, .card, .metric-card, .bubble, form.composer, .login-box, .call-card {
+      backdrop-filter: blur(32px) saturate(190%);
+      -webkit-backdrop-filter: blur(32px) saturate(190%);
+      box-shadow: var(--specular), 0 12px 36px rgba(0, 0, 0, 0.28);
+    }
+    .card { background: var(--glass-strong); border-radius: 18px; }
+    .metric-card { background: var(--glass); border-radius: 16px; }
+    .bubble { background: var(--glass-strong); border-radius: 18px; }
+    form.composer { background: var(--glass-strong); border-radius: 22px; }
+    .audio-player {
+      margin-top: 8px;
+      width: 240px;
+      max-width: 100%;
+      height: 32px;
+      border-radius: 999px;
+      filter: sepia(0.28) hue-rotate(4deg) saturate(1.2);
+    }
+    .rec-btn.recording {
+      background: rgba(232, 107, 107, 0.22);
+      border-color: var(--err);
+      color: var(--err);
+      animation: recPulse 1.1s ease-in-out infinite;
+    }
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(232, 107, 107, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(232, 107, 107, 0); }
+    }
+    /* Live Call Overlay */
+    .call-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: radial-gradient(circle at 50% 42%, rgba(212, 175, 55, 0.20), rgba(5, 5, 8, 0.90) 62%);
+      backdrop-filter: blur(36px) saturate(190%);
+      -webkit-backdrop-filter: blur(36px) saturate(190%);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .call-overlay.visible { display: flex; }
+    .call-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--glass-strong);
+      border: 1px solid var(--gold);
+      border-radius: 30px;
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      text-align: center;
+    }
+    .call-orb {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+    .call-orb::before, .call-orb::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold);
+      opacity: 0.45;
+      animation: orbRing 2.6s ease-out infinite;
+    }
+    .call-orb::after { animation-delay: 1.3s; }
+    .call-orb.speaking::before, .call-orb.speaking::after {
+      border-color: var(--gold-bright);
+      animation-duration: 1.2s;
+    }
+    @keyframes orbRing {
+      0% { transform: scale(0.86); opacity: 0.7; }
+      100% { transform: scale(1.36); opacity: 0; }
+    }
+    .call-status {
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+    .call-transcript {
+      min-height: 44px;
+      max-height: 120px;
+      overflow-y: auto;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+      padding: 0 8px;
+    }
+    .call-controls { display: flex; gap: 12px; align-items: center; }
+    .call-hangup {
+      background: linear-gradient(135deg, #e86b6b, #b83232);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 24px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
@@ -556,6 +668,21 @@
 </head>
 <body>
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
+  <!-- Live Voice Call Overlay -->
+  <div class="call-overlay" id="callOverlay">
+    <div class="call-card">
+      <div class="call-orb" id="callOrb">
+        <div class="avatar xl" id="callAvatar">S</div>
+      </div>
+      <div style="font-size:20px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--gold-bright);" id="callAgentName">Seyran</div>
+      <div class="call-status" id="callStatus">Conectando llamada local…</div>
+      <div class="call-transcript" id="callTranscript">Habla naturalmente. Te escucharé y te responderé con voz.</div>
+      <div class="call-controls">
+        <button class="ghost" type="button" id="callMuteBtn">Silenciar</button>
+        <button class="call-hangup" type="button" id="callHangupBtn">Colgar</button>
+      </div>
+    </div>
+  </div>
   <!-- Optional Profile Login Gate -->
   <div class="login-overlay" id="loginOverlay">
     <div class="login-box">
@@ -620,6 +747,7 @@
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill warn" id="ollamaBadge"><span class="status-dot"></span>Verificando Ollama…</span>
+          <button class="icon-btn" type="button" id="liveCallBtn" title="Iniciar llamada en vivo">📞 Llamada</button>
           <button class="icon-btn" type="button" id="zenBtn" title="Modo foco (solo chat)">Zen</button>
           <button class="icon-btn" type="button" id="themeBtn" title="Cambiar modo oscuro / claro">☀</button>
           <button class="icon-btn" type="button" id="toggleRightBtn" title="Ocultar/mostrar telemetría">◨</button>
@@ -633,7 +761,9 @@
         <div class="messages" id="messages"></div>
         <div class="composer-wrap">
           <form class="composer" id="chatForm">
+            <button class="icon-btn rec-btn" type="button" id="recordBtn" title="Grabar nota de voz">🎤</button>
             <textarea id="chatInput" placeholder="Habla con tu agente local… (Enter para enviar)"></textarea>
+            <span class="muted" id="recTimer" style="display:none; font-size:11.5px; white-space:nowrap;">0:00</span>
             <button class="gold" type="submit">Enviar</button>
           </form>
         </div>
@@ -1048,7 +1178,7 @@
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
 
-    function appendBubble(role, content, meta = "", isError = false) {
+    function appendBubble(role, content, meta = "", isError = false, audioUrl = "") {
       const box = document.getElementById("messages");
       const hero = box.querySelector(".empty-hero");
       if (hero) hero.remove();
@@ -1075,6 +1205,14 @@
       const body = document.createElement("div");
       body.textContent = content;
       bubble.appendChild(body);
+      if (audioUrl) {
+        const player = document.createElement("audio");
+        player.className = "audio-player";
+        player.controls = true;
+        player.preload = "metadata";
+        player.src = audioUrl;
+        bubble.appendChild(player);
+      }
 
       row.appendChild(av);
       row.appendChild(bubble);
@@ -1274,7 +1412,7 @@
         return;
       }
       data.messages.forEach(m => {
-        appendBubble(m.role, m.content, m.model ? `${m.role} · ${m.model}` : m.role);
+        appendBubble(m.role, m.content, m.model ? `${m.role} · ${m.model}` : m.role, false, m.audio_url || "");
       });
     }
 
@@ -1536,6 +1674,197 @@
         await refreshStatus();
       } catch (err) {
         document.getElementById("waNote").textContent = err.message;
+      }
+    });
+
+    // Voice note recording & replay inside chat
+    let mediaRecorder = null;
+    let recChunks = [];
+    let recInterval = null;
+    let recSeconds = 0;
+    const recordBtn = document.getElementById("recordBtn");
+    const recTimer = document.getElementById("recTimer");
+
+    function fmtTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    async function sendVoiceBlob(blob) {
+      const fd = new FormData();
+      fd.append("file", blob, "voice-note.webm");
+      fd.append("session_id", CURRENT_SESSION);
+      try {
+        const res = await api("/api/chat/voice", { method: "POST", body: fd });
+        appendBubble("user", res.user_text || "[Nota de voz]", "Tú · audio", false, res.user_audio_url || "");
+        if (res.ok && res.reply_text) {
+          appendBubble("assistant", res.reply_text, res.model || "voz", false, res.reply_audio_url || "");
+          if (res.reply_audio_url) {
+            const a = new Audio(res.reply_audio_url);
+            a.play().catch(() => {});
+          }
+        } else if (res.error) {
+          appendBubble("assistant", res.error, "Voz", true);
+        }
+      } catch (err) {
+        appendBubble("assistant", err.message, "Error de audio", true);
+      }
+    }
+
+    recordBtn.addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        appendBubble("assistant", "Tu navegador no permite acceso al micrófono en este contexto.", "Audio", true);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        recSeconds = 0;
+        recTimer.textContent = "0:00";
+        recTimer.style.display = "inline";
+        recordBtn.classList.add("recording");
+        recordBtn.textContent = "■";
+        recInterval = setInterval(() => {
+          recSeconds += 1;
+          recTimer.textContent = fmtTime(recSeconds);
+        }, 1000);
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          clearInterval(recInterval);
+          recTimer.style.display = "none";
+          recordBtn.classList.remove("recording");
+          recordBtn.textContent = "🎤";
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          if (blob.size > 0) sendVoiceBlob(blob);
+        };
+        mediaRecorder.start();
+      } catch (err) {
+        appendBubble("assistant", `No se pudo iniciar el micrófono: ${err.message}`, "Audio", true);
+      }
+    });
+
+    // Live Voice Call Loop (Web Speech STT -> /api/chat -> TTS audio replay)
+    let callActive = false;
+    let callMuted = false;
+    let callRec = null;
+    let callAudio = null;
+    const callOverlay = document.getElementById("callOverlay");
+    const callOrb = document.getElementById("callOrb");
+    const callStatus = document.getElementById("callStatus");
+    const callTranscript = document.getElementById("callTranscript");
+
+    function stopCall() {
+      callActive = false;
+      callOrb.classList.remove("speaking");
+      if (callRec) { try { callRec.stop(); } catch (_) {} callRec = null; }
+      if (callAudio) { try { callAudio.pause(); } catch (_) {} callAudio = null; }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      callOverlay.classList.remove("visible");
+    }
+
+    async function speakInCall(text) {
+      if (!callActive) return;
+      callStatus.textContent = "Hablando…";
+      callOrb.classList.add("speaking");
+      try {
+        const tts = await api("/api/voice/speak", {
+          method: "POST",
+          body: JSON.stringify({ text }),
+        });
+        if (!callActive) return;
+        callAudio = new Audio(tts.audio_url);
+        await new Promise(resolve => {
+          callAudio.onended = resolve;
+          callAudio.onerror = resolve;
+          callAudio.play().catch(resolve);
+        });
+      } catch (_) {
+        // Browser speechSynthesis fallback
+        if (window.speechSynthesis && callActive) {
+          await new Promise(resolve => {
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = (STATE && STATE.identity.language) || "es-ES";
+            u.onend = resolve;
+            u.onerror = resolve;
+            window.speechSynthesis.speak(u);
+          });
+        }
+      } finally {
+        callOrb.classList.remove("speaking");
+        if (callActive && !callMuted) startCallListening();
+      }
+    }
+
+    function startCallListening() {
+      if (!callActive || callMuted) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        callStatus.textContent = "Sin reconocimiento de voz nativo en este navegador";
+        callTranscript.textContent = "Usa Chrome/Edge/Safari o envía notas de voz con el botón 🎤.";
+        return;
+      }
+      callStatus.textContent = "Escuchando…";
+      callRec = new SR();
+      callRec.lang = (STATE && STATE.identity.language === "en") ? "en-US" : "es-ES";
+      callRec.interimResults = false;
+      callRec.maxAlternatives = 1;
+      callRec.onresult = async e => {
+        const spoken = (e.results[0] && e.results[0][0] && e.results[0][0].transcript) || "";
+        if (!spoken.trim() || !callActive) return;
+        callTranscript.textContent = `Tú: "${spoken}"`;
+        callStatus.textContent = "Pensando…";
+        appendBubble("user", spoken, "Llamada");
+        try {
+          const res = await api("/api/chat", {
+            method: "POST",
+            body: JSON.stringify({ message: spoken, session_id: CURRENT_SESSION }),
+          });
+          const answer = res.ok ? res.content : (res.error || "No pude responder ahora.");
+          callTranscript.textContent = `${(STATE && STATE.identity.agent_name) || "Seyran"}: "${answer}"`;
+          appendBubble("assistant", answer, res.ok ? `${res.model} · llamada` : "Aviso", !res.ok);
+          await speakInCall(answer);
+        } catch (err) {
+          callStatus.textContent = "Error de conexión";
+          callTranscript.textContent = err.message;
+        }
+      };
+      callRec.onerror = () => {
+        if (callActive && !callMuted) setTimeout(startCallListening, 900);
+      };
+      try { callRec.start(); } catch (_) {}
+    }
+
+    document.getElementById("liveCallBtn").addEventListener("click", () => {
+      callActive = true;
+      callMuted = false;
+      document.getElementById("callMuteBtn").textContent = "Silenciar";
+      document.getElementById("callAgentName").textContent = (STATE && STATE.identity.agent_name) || "Seyran";
+      setAvatarElement(
+        document.getElementById("callAvatar"),
+        "agent",
+        STATE && STATE.avatars.agent,
+        (STATE && STATE.identity.agent_name) || "S"
+      );
+      callTranscript.textContent = "Habla naturalmente. Te escucharé y te responderé con voz.";
+      callOverlay.classList.add("visible");
+      startCallListening();
+    });
+    document.getElementById("callHangupBtn").addEventListener("click", stopCall);
+    document.getElementById("callMuteBtn").addEventListener("click", () => {
+      callMuted = !callMuted;
+      document.getElementById("callMuteBtn").textContent = callMuted ? "Activar mic" : "Silenciar";
+      if (callMuted && callRec) {
+        try { callRec.stop(); } catch (_) {}
+        callStatus.textContent = "Micrófono silenciado";
+      } else if (!callMuted && callActive) {
+        startCallListening();
       }
     });
 

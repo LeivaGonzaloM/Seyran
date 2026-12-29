@@ -88,6 +88,10 @@ def get_auth_path(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "auth.toml"
 
 
+def get_audio_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "audio"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 

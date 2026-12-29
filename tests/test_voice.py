@@ -146,3 +146,63 @@ def test_web_console_voice_endpoints(tmp_path: Path) -> None:
 
     assert load_identity(tmp_path).voice_backend == "macos-say"
     assert load_identity(tmp_path).voice_id == "Monica"
+
+
+def test_web_audio_voice_chat_and_replay(tmp_path: Path, monkeypatch) -> None:
+    from seyran.llm_client import ChatReply  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        "seyran.web_console.server.chat_completion",
+        lambda messages, identity, runtime: ChatReply(
+            ok=True,
+            content="Recibido por voz.",
+            model="mock:7b",
+            host=runtime.ollama_host,
+        ),
+    )
+
+    def fake_synth(text, *, identity, output_path=None, allow_fallback=True):
+        if output_path is not None:
+            output_path.write_bytes(b"RIFF0000WAVEfmt ")
+        return SpeechTestResult(
+            ok=True,
+            backend_used="espeak-ng",
+            voice_id="es",
+            language="es",
+            audio_bytes_len=16,
+            output_path=str(output_path) if output_path else "",
+            fallback_used=True,
+        )
+
+    monkeypatch.setattr("seyran.web_console.server.synthesize_speech", fake_synth)
+
+    token = "audio-test-token"
+    app = create_app(home=tmp_path, session_token=token)
+    client = TestClient(app)
+    headers = {TOKEN_HEADER_NAME: token}
+
+    # Path traversal blocked
+    assert client.get("/api/audio/../../etc/passwd", headers=headers).status_code in {400, 404}
+
+    res_speak = client.post("/api/voice/speak", headers=headers, json={"text": "Hola"})
+    assert res_speak.status_code == 200
+    speak_url = res_speak.json()["audio_url"]
+    assert client.get(speak_url, headers=headers).status_code == 200
+
+    res_vc = client.post(
+        "/api/chat/voice",
+        headers=headers,
+        data={"session_id": "voice_s1", "transcript": "Hola Seyran"},
+        files={"file": ("note.webm", b"\x1aE\xdf\xa3fakeaudio", "audio/webm")},
+    )
+    assert res_vc.status_code == 200
+    payload = res_vc.json()
+    assert payload["ok"] is True
+    assert payload["reply_text"] == "Recibido por voz."
+    assert client.get(payload["user_audio_url"], headers=headers).status_code == 200
+    assert client.get(payload["reply_audio_url"], headers=headers).status_code == 200
+
+    hist = client.get("/api/history?session_id=voice_s1", headers=headers).json()["messages"]
+    assert len(hist) == 2
+    assert hist[0]["audio_url"] == payload["user_audio_url"]
+    assert hist[1]["audio_url"] == payload["reply_audio_url"]

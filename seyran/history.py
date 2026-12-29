@@ -23,6 +23,7 @@ class HistoryEntry:
     content: str
     timestamp: str
     model: str = ""
+    audio_file: str = ""
 
 
 def validate_session_id(session_id: str) -> str:
@@ -48,6 +49,7 @@ def append_message(
     content: str,
     *,
     model: str = "",
+    audio_file: str = "",
     home: Path | None = None,
 ) -> HistoryEntry:
     """Append a single message to a local JSONL session file."""
@@ -58,6 +60,7 @@ def append_message(
         content=content,
         timestamp=datetime.now(timezone.utc).isoformat(),
         model=model,
+        audio_file=audio_file,
     )
     path = _session_path(session_id, home=home)
     with path.open("a", encoding="utf-8") as fh:
@@ -95,6 +98,7 @@ def load_messages(
                     content=str(raw["content"]),
                     timestamp=str(raw.get("timestamp", "")),
                     model=str(raw.get("model", "")),
+                    audio_file=str(raw.get("audio_file", "")),
                 )
             )
     if limit is not None and limit > 0:

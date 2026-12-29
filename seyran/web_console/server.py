@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 import socket
+import uuid
 import webbrowser
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import uvicorn
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -39,7 +41,7 @@ from seyran.history import (
 )
 from seyran.llm_client import chat_completion, check_ollama
 from seyran.openjarvis_bridge import inspect_openjarvis
-from seyran.paths import get_seyran_home
+from seyran.paths import ensure_secure_dir, get_audio_dir, get_seyran_home
 from seyran.profile_auth import (
     delete_avatar,
     disable_profile_login,
@@ -50,13 +52,40 @@ from seyran.profile_auth import (
     verify_profile_login,
 )
 from seyran.security import append_audit_event, read_audit_events
-from seyran.voice import detect_voice_capabilities, list_voices
+from seyran.voice import detect_voice_capabilities, list_voices, synthesize_speech, transcribe_audio
 
 ALLOWED_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 TOKEN_COOKIE_NAME = "seyran_session_token"
 TOKEN_HEADER_NAME = "x-seyran-token"
 AUTH_COOKIE_NAME = "seyran_profile_auth"
 _STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
+_AUDIO_ID_RE = re.compile(r"^[a-f0-9]{12,32}\.(?:webm|wav|ogg|m4a|mp4|mp3|aiff)$")
+_AUDIO_EXT_MAP = {
+    "audio/webm": ".webm",
+    "audio/wav": ".wav",
+    "audio/x-wav": ".wav",
+    "audio/wave": ".wav",
+    "audio/ogg": ".ogg",
+    "audio/mp4": ".m4a",
+    "audio/x-m4a": ".m4a",
+    "audio/mpeg": ".mp3",
+    "audio/aiff": ".aiff",
+    "audio/x-aiff": ".aiff",
+}
+_EXT_TO_AUDIO_MIME = {
+    ".webm": "audio/webm",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".aiff": "audio/aiff",
+}
+_MAX_AUDIO_BYTES = 15 * 1024 * 1024
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4000)
 
 
 def assert_loopback_host(host: str) -> str:
@@ -466,6 +495,7 @@ def create_app(
                     "content": e.content,
                     "timestamp": e.timestamp,
                     "model": e.model,
+                    "audio_url": f"/api/audio/{e.audio_file}" if e.audio_file else "",
                 }
                 for e in entries
             ],
@@ -735,6 +765,153 @@ def create_app(
             home=h,
         )
         return {"ok": True, "queued_id": queued.msg_id, "event": event}
+
+    # -- Audio messages, replay & live-call TTS/STT -----------------------------
+
+    def _save_audio_bytes(data: bytes, content_type: str, home: Path) -> str:
+        mime = content_type.split(";", 1)[0].strip().lower()
+        ext = _AUDIO_EXT_MAP.get(mime, ".webm")
+        if not data:
+            raise ValueError("Audio vacío.")
+        if len(data) > _MAX_AUDIO_BYTES:
+            raise ValueError("El audio supera el límite de 15 MB.")
+        audio_dir = ensure_secure_dir(get_audio_dir(home))
+        audio_id = f"{uuid.uuid4().hex[:16]}{ext}"
+        target = audio_dir / audio_id
+        target.write_bytes(data)
+        try:
+            import os  # noqa: PLC0415
+
+            if os.name == "posix":
+                os.chmod(target, 0o600)
+        except OSError:
+            pass
+        return audio_id
+
+    @app.get("/api/audio/{audio_id}", dependencies=[Depends(require_auth)])
+    def api_get_audio(audio_id: str):
+        if not _AUDIO_ID_RE.match(audio_id):
+            raise HTTPException(status_code=400, detail="ID de audio inválido.")
+        path = get_audio_dir(app.state.seyran_home) / audio_id
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Audio no encontrado.")
+        mime = _EXT_TO_AUDIO_MIME.get(path.suffix.lower(), "application/octet-stream")
+        return FileResponse(path, media_type=mime)
+
+    @app.post("/api/voice/speak", dependencies=[Depends(require_auth)])
+    def api_voice_speak(req: SpeakRequest) -> dict[str, Any]:
+        h = app.state.seyran_home
+        identity = load_identity(h)
+        audio_dir = ensure_secure_dir(get_audio_dir(h))
+        ext = ".aiff" if identity.voice_backend == "macos-say" else ".wav"
+        audio_id = f"{uuid.uuid4().hex[:16]}{ext}"
+        out_path = audio_dir / audio_id
+        res = synthesize_speech(
+            req.text,
+            identity=identity,
+            output_path=out_path,
+            allow_fallback=True,
+        )
+        if not res.ok or not out_path.is_file():
+            raise HTTPException(status_code=503, detail=res.error or "No se pudo sintetizar audio.")
+        actual_ext = out_path.suffix.lower()
+        final_id = audio_id
+        if res.backend_used == "macos-say" and actual_ext != ".aiff":
+            new_id = f"{uuid.uuid4().hex[:16]}.aiff"
+            out_path.rename(audio_dir / new_id)
+            final_id = new_id
+        return {
+            "ok": True,
+            "backend": res.backend_used,
+            "voice_id": res.voice_id,
+            "audio_id": final_id,
+            "audio_url": f"/api/audio/{final_id}",
+        }
+
+    @app.post("/api/chat/voice", dependencies=[Depends(require_auth)])
+    async def api_chat_voice(
+        file: UploadFile = File(...),
+        session_id: str = Form(default=DEFAULT_SESSION_ID),
+        transcript: str = Form(default=""),
+    ) -> dict[str, Any]:
+        h = app.state.seyran_home
+        identity = load_identity(h)
+        runtime = load_runtime(h)
+        raw = await file.read()
+        try:
+            user_audio_id = _save_audio_bytes(raw, file.content_type or "audio/webm", h)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        user_text = transcript.strip()
+        if not user_text:
+            ext = Path(user_audio_id).suffix.lstrip(".") or "webm"
+            stt = transcribe_audio(raw, identity=identity, audio_format=ext)
+            if stt.ok and stt.text:
+                user_text = stt.text
+
+        display_user_text = user_text or "[Nota de voz]"
+        append_message(
+            session_id,
+            "user",
+            display_user_text,
+            audio_file=user_audio_id,
+            home=h,
+        )
+
+        reply_text = ""
+        reply_audio_url = ""
+        model_used = ""
+        ok_chat = False
+        err_chat: str | None = None
+
+        if user_text:
+            past = load_messages(session_id, limit=20, home=h)
+            messages = [{"role": e.role, "content": e.content} for e in past]
+            reply = chat_completion(messages, identity=identity, runtime=runtime)
+            ok_chat = reply.ok
+            model_used = reply.model
+            if reply.ok:
+                reply_text = reply.content
+                audio_dir = ensure_secure_dir(get_audio_dir(h))
+                out_ext = ".aiff" if identity.voice_backend == "macos-say" else ".wav"
+                rep_id = f"{uuid.uuid4().hex[:16]}{out_ext}"
+                rep_path = audio_dir / rep_id
+                tts = synthesize_speech(
+                    reply_text,
+                    identity=identity,
+                    output_path=rep_path,
+                    allow_fallback=True,
+                )
+                saved_rep_id = rep_id if (tts.ok and rep_path.is_file()) else ""
+                if saved_rep_id:
+                    reply_audio_url = f"/api/audio/{saved_rep_id}"
+                append_message(
+                    session_id,
+                    "assistant",
+                    reply_text,
+                    model=model_used,
+                    audio_file=saved_rep_id,
+                    home=h,
+                )
+            else:
+                err_chat = reply.error
+        else:
+            err_chat = (
+                "Nota de voz guardada y lista para reescuchar. "
+                "Para transcribir automáticamente activa faster-whisper (`uv sync --extra voice`) "
+                "o usa el micrófono del navegador."
+            )
+
+        return {
+            "ok": ok_chat,
+            "user_text": display_user_text,
+            "user_audio_url": f"/api/audio/{user_audio_id}",
+            "reply_text": reply_text,
+            "reply_audio_url": reply_audio_url,
+            "model": model_used,
+            "error": err_chat,
+        }
 
     return app
 
