@@ -120,13 +120,48 @@ class WhatsAppBridgeManager:
 
     @staticmethod
     def _patch_bridge_history_sync(bridge_ts: Path) -> None:
-        """Patch Baileys v7 typing and inject history sync (never touches upstream)."""
+        """Patch Baileys v7 version/typing and inject history sync (never touches upstream)."""
         if not bridge_ts.is_file():
             return
         text = bridge_ts.read_text(encoding="utf-8")
         # Fix TS2339 in @whiskeysockets/baileys 7.x where DisconnectReason.unknown does not exist.
         if "DisconnectReason.unknown" in text:
             text = text.replace("DisconnectReason.unknown", "0")
+        # Fetch the latest WA Web version so WA servers do not reject the hardcoded rc version.
+        if "fetchLatestBaileysVersion" not in text:
+            text = text.replace(
+                "import makeWASocket, {\n  DisconnectReason,",
+                "import makeWASocket, {\n  DisconnectReason,\n  fetchLatestBaileysVersion,",
+                1,
+            )
+            text = text.replace(
+                "  const { state, saveCreds } = await useMultiFileAuthState(authDir);",
+                (
+                    "  const { state, saveCreds } = await useMultiFileAuthState(authDir);\n"
+                    "  let waVersion: [number, number, number] | undefined;\n"
+                    "  try {\n"
+                    "    const latest = await fetchLatestBaileysVersion();\n"
+                    "    waVersion = latest.version;\n"
+                    "  } catch {\n"
+                    "    waVersion = undefined;\n"
+                    "  }"
+                ),
+                1,
+            )
+            text = text.replace(
+                "    sock = makeWASocket({\n"
+                "      auth: state,\n"
+                "      printQRInTerminal: false,\n"
+                "    });",
+                (
+                    "    sock = makeWASocket({\n"
+                    "      auth: state,\n"
+                    "      ...(waVersion ? { version: waVersion } : {}),\n"
+                    "      printQRInTerminal: false,\n"
+                    "    });"
+                ),
+                1,
+            )
         if "messaging-history.set" not in text:
             marker = 'sock.ev.on("messages.upsert"'
             snippet = """sock.ev.on("messaging-history.set", (h: any) => {
