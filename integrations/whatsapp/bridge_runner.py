@@ -54,6 +54,8 @@ class BridgeState:
     qr_ascii: str = ""
     last_error: str = ""
     auth_dir: str = ""
+    synced_count: int = 0
+    connected_at: str = ""
 
 
 class WhatsAppBridgeManager:
@@ -77,6 +79,8 @@ class WhatsAppBridgeManager:
                 "qr_ascii": self._state.qr_ascii,
                 "last_error": self._state.last_error,
                 "auth_dir": self._state.auth_dir,
+                "synced_count": self._state.synced_count,
+                "connected_at": self._state.connected_at,
             }
 
     def _prepare_runtime_dir(self, home: Path) -> Path:
@@ -291,6 +295,8 @@ class WhatsAppBridgeManager:
                     if st == "connected":
                         self._state.qr_data = ""
                         self._state.qr_ascii = ""
+                        self._state.last_error = ""
+                        self._state.connected_at = datetime.now(timezone.utc).isoformat()
             elif ev_type == "error":
                 with self._lock:
                     self._state.last_error = str(ev.get("message", ""))
@@ -338,7 +344,9 @@ class WhatsAppBridgeManager:
                     "msg_id": str(item.get("message_id", "")),
                 }
             )
-        sync_history_events(prepared, home=home)
+        added = sync_history_events(prepared, home=home)
+        with self._lock:
+            self._state.synced_count += added
 
     def _handle_incoming(self, ev: dict[str, Any], home: Path) -> None:
         jid = str(ev.get("jid", ""))
@@ -413,6 +421,7 @@ class WhatsAppBridgeManager:
             self._state.status = "stopped"
             self._state.qr_data = ""
             self._state.qr_ascii = ""
+            self._state.connected_at = ""
         return self.status()
 
 

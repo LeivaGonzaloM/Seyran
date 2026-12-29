@@ -76,10 +76,29 @@
     @keyframes btnSpin {
       to { transform: rotate(360deg); }
     }
-    button.gold, button.ghost, button.icon-btn, button.danger, .nav-btn, .quick-pill, .channel-tab {
+    button.gold, button.ghost, button.icon-btn, button.danger, .nav-btn, .quick-pill, .channel-tab, label.ghost {
       position: relative;
       overflow: hidden;
+      max-width: 100%;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+    }
+    .card, .card > *, .grid-2 > *, .list-item, .list-item > *, .avatar-editor > * {
+      min-width: 0;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: 16px;
+    }
+    .func-desc {
+      margin: -4px 0 4px 0;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--muted);
     }
     button.gold {
       animation: btnIdleGlow 3.6s ease-in-out infinite;
@@ -767,12 +786,14 @@
         <span id="waModalLoadingText">Preparando sesión segura de WhatsApp…</span>
       </div>
       <div class="muted" id="waModalHint">Genera y escanea el QR <strong>aquí mismo</strong> (WhatsApp → Dispositivos vinculados → Vincular dispositivo) para que Seyran detecte la conexión al instante.</div>
-      <pre id="waModalQr" style="display:none; background:#ffffff; color:#000000; padding:16px; border-radius:16px; font-size:9px; line-height:9px; overflow:auto; max-width:100%; font-family:monospace;"></pre>
+      <div style="width:100%; display:flex; justify-content:center; align-items:center;">
+        <pre id="waModalQr" style="display:none; background:#ffffff; color:#000000; padding:16px; border-radius:16px; font-size:9px; line-height:9px; overflow:auto; width:fit-content; max-width:100%; margin:0 auto; text-align:left; font-family:ui-monospace, SFMono-Regular, Menlo, monospace;"></pre>
+      </div>
       <div class="muted" id="waModalErr" style="color:var(--warn);"></div>
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
         <button class="gold" type="button" id="waModalGenBtn">Generar / Refrescar QR</button>
-        <button class="ghost" type="button" id="waOpenBrowserBtn" title="Abre una pestaña independiente; no sincroniza con el puente Baileys">Abrir WhatsApp Web</button>
-        <button class="danger" type="button" id="waModalStopBtn">Detener</button>
+        <button class="gold" type="button" id="waModalGoLiveBtn" style="display:none;">Ir a WhatsApp en vivo</button>
+        <button class="danger" type="button" id="waModalStopBtn">Desconectar</button>
         <button class="ghost" type="button" id="waModalCloseBtn">Cerrar</button>
       </div>
     </div>
@@ -982,8 +1003,9 @@
       <!-- VOICE VIEW -->
       <section class="view" id="view-voice">
         <div class="scroll-pane">
-          <div class="card" style="max-width:560px;">
+          <div class="card">
             <h2>Configuración de Voz Local (STT / TTS)</h2>
+            <p class="func-desc">Elige el motor que habla y transcribe tus audios en tu Mac. <strong>kokoro</strong> es voz neuronal de OpenJarvis; <strong>macos-say</strong> y <strong>espeak-ng</strong> funcionan como respaldo inmediato sin descargas extra.</p>
             <div class="field"><label>Backend TTS</label>
               <select id="voiceBackend">
                 <option value="kokoro">kokoro (OpenJarvis)</option>
@@ -1064,7 +1086,7 @@
 
           <div class="card">
             <h2>WhatsApp — Doble Número y Reglas de Escucha</h2>
-            <div class="muted">El agente prioriza y solo obedece comandos de tu número (Maestro). Los otros chats se transmiten sin privilegios administrativos o se responden solo si lo activas con instrucciones.</div>
+            <p class="func-desc">Asigna un número secundario dedicado al agente (<code>agent_phone</code>) y tu número personal (<code>master_phone</code>). Solo tu número tiene permisos de control; los otros chats se transmiten o se responden únicamente con las instrucciones que definas aquí.</p>
             <form id="whatsappForm" style="display:grid; gap:10px;">
               <label class="toggle-row"><span>Habilitar canal WhatsApp</span><input type="checkbox" id="waEnabled" /></label>
               <div class="grid-2">
@@ -1094,15 +1116,21 @@
               <div><button class="gold" type="submit">Guardar configuración WhatsApp</button></div>
               <div class="muted" id="waNote"></div>
             </form>
-            <div style="border-top:1px solid var(--border-soft); padding-top:12px; display:grid; gap:8px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span class="muted">Puente Baileys (QR real de OpenJarvis): <strong id="waBridgeStatus">stopped</strong></span>
-                <div style="display:flex; gap:8px;">
+            <div style="border-top:1px solid var(--border-soft); padding-top:14px; display:grid; gap:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="display:grid; gap:3px;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="muted">Estado del puente:</span>
+                    <span class="pill warn" id="waBridgePill"><span class="status-dot"></span><span id="waBridgeStatus">stopped</span></span>
+                  </div>
+                  <div class="muted" id="waSyncSummary">Sin sesión vinculada. El QR se abre centrado en un modal dedicado.</div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   <button class="gold" type="button" id="waStartBridgeBtn">Vincular WhatsApp (QR)</button>
-                  <button class="danger" type="button" id="waStopBridgeBtn">Detener puente</button>
+                  <button class="ghost" type="button" id="waGoLiveBtn" style="display:none;">Ver WhatsApp en vivo</button>
+                  <button class="danger" type="button" id="waStopBridgeBtn" style="display:none;">Desconectar</button>
                 </div>
               </div>
-              <pre id="waQrBox" style="display:none; background:#fff; color:#000; padding:14px; border-radius:12px; font-size:9px; line-height:9px; overflow:auto; max-width:100%; font-family:monospace;"></pre>
               <div class="muted" id="waBridgeErr" style="color:var(--warn);"></div>
             </div>
           </div>
@@ -1441,16 +1469,38 @@
       try {
         const st = await api("/api/whatsapp/bridge/status");
         const statusText = st.status || "stopped";
+        const isConn = statusText === "connected";
+        const synced = Number(st.synced_count || 0);
+
         document.getElementById("waBridgeStatus").textContent = statusText;
         document.getElementById("waBridgeErr").textContent = st.last_error || "";
 
+        const bPill = document.getElementById("waBridgePill");
+        if (bPill) bPill.className = "pill " + (isConn ? "ok" : "warn");
+
+        const syncTxt = document.getElementById("waSyncSummary");
+        if (syncTxt) {
+          syncTxt.textContent = isConn
+            ? `✓ Conectado · Historial sincronizado: ${synced} mensajes.`
+            : (statusText === "qr_ready"
+              ? "QR generado en el modal. Escanéalo desde tu celular."
+              : "Sin sesión vinculada. El QR se abre centrado en un modal dedicado.");
+        }
+
+        const startBtn = document.getElementById("waStartBridgeBtn");
+        const stopBtn = document.getElementById("waStopBridgeBtn");
+        const goLiveBtn = document.getElementById("waGoLiveBtn");
+        if (startBtn) startBtn.style.display = isConn ? "none" : "inline-flex";
+        if (stopBtn) stopBtn.style.display = (isConn || statusText === "qr_ready" || statusText === "starting" || statusText === "installing") ? "inline-flex" : "none";
+        if (goLiveBtn) goLiveBtn.style.display = isConn ? "inline-flex" : "none";
+
         const mStatus = document.getElementById("waModalStatus");
         if (mStatus) {
-          mStatus.className = "pill " + (statusText === "connected" ? "ok" : "warn");
+          mStatus.className = "pill " + (isConn ? "ok" : "warn");
           mStatus.replaceChildren();
           const d = document.createElement("span");
           d.className = "status-dot";
-          mStatus.append(d, document.createTextNode(statusText));
+          mStatus.append(d, document.createTextNode(isConn ? "conectado" : statusText));
         }
         const mErr = document.getElementById("waModalErr");
         if (mErr) mErr.textContent = st.last_error || "";
@@ -1467,19 +1517,26 @@
           }
         }
 
-        const qrBox = document.getElementById("waQrBox");
         const mQr = document.getElementById("waModalQr");
+        const mGen = document.getElementById("waModalGenBtn");
+        const mGoLive = document.getElementById("waModalGoLiveBtn");
+        const hint = document.getElementById("waModalHint");
+
         if (st.qr_ascii && statusText === "qr_ready") {
-          qrBox.style.display = "block";
-          qrBox.textContent = st.qr_ascii;
           if (mQr) { mQr.style.display = "block"; mQr.textContent = st.qr_ascii; }
-          const hint = document.getElementById("waModalHint");
-          if (hint) hint.textContent = "QR listo. Escanéalo desde tu celular y espera el OK automático.";
-        } else if (statusText === "connected") {
-          qrBox.style.display = "none";
+          if (mGen) mGen.style.display = "inline-flex";
+          if (mGoLive) mGoLive.style.display = "none";
+          if (hint) hint.textContent = "QR listo. Escanéalo desde tu celular y espera la confirmación automática.";
+        } else if (isConn) {
           if (mQr) mQr.style.display = "none";
-          const hint = document.getElementById("waModalHint");
-          if (hint) hint.textContent = "✓ ¡Conectado! Sesión guardada y escuchando tu número Maestro.";
+          if (mGen) mGen.style.display = "none";
+          if (mGoLive) mGoLive.style.display = "inline-flex";
+          if (hint) hint.textContent = `✓ ¡Conectado y sincronizando! Mensajes históricos recibidos: ${synced}.`;
+          if (CURRENT_CHANNEL === "whatsapp") loadWhatsAppFeed().catch(() => {});
+        } else {
+          if (mQr) mQr.style.display = "none";
+          if (mGen) mGen.style.display = "inline-flex";
+          if (mGoLive) mGoLive.style.display = "none";
         }
       } catch (_) {}
     }
@@ -1495,8 +1552,16 @@
       pollWaBridge();
     }
 
+    function openWhatsAppLiveView() {
+      document.getElementById("waModal").classList.remove("visible");
+      switchView("chat");
+      setChannel("whatsapp");
+    }
+
     document.getElementById("waStartBridgeBtn").addEventListener("click", startWaPairing);
     document.getElementById("waModalGenBtn").addEventListener("click", startWaPairing);
+    document.getElementById("waGoLiveBtn").addEventListener("click", openWhatsAppLiveView);
+    document.getElementById("waModalGoLiveBtn").addEventListener("click", openWhatsAppLiveView);
 
     document.getElementById("waStopBridgeBtn").addEventListener("click", async () => {
       await api("/api/whatsapp/bridge/stop", { method: "POST" });
@@ -1510,9 +1575,6 @@
     });
     document.getElementById("waModalCloseBtn").addEventListener("click", () => {
       document.getElementById("waModal").classList.remove("visible");
-    });
-    document.getElementById("waOpenBrowserBtn").addEventListener("click", async () => {
-      await api("/api/whatsapp/open-web", { method: "POST" });
     });
 
     async function loadInstalledSkills() {
