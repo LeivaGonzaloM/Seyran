@@ -166,6 +166,17 @@ class WhatsAppBridgeManager:
                 ),
                 1,
             )
+        # Expose senderPn / remoteJidAlt so Baileys v7 LID chats resolve to real phone numbers.
+        if "sender_pn:" not in text:
+            text = text.replace(
+                'sender: msg.key.participant || msg.key.remoteJid || "",',
+                (
+                    'sender: msg.key.participant || msg.key.remoteJid || "",\n'
+                    "          sender_pn: (msg.key as any).senderPn || "
+                    '(msg.key as any).remoteJidAlt || "",'
+                ),
+                1,
+            )
         if "messaging-history.set" not in text:
             marker = 'sock.ev.on("messages.upsert"'
             snippet = """sock.ev.on("messaging-history.set", (h: any) => {
@@ -351,16 +362,22 @@ class WhatsAppBridgeManager:
     def _handle_incoming(self, ev: dict[str, Any], home: Path) -> None:
         jid = str(ev.get("jid", ""))
         sender_raw = str(ev.get("sender", jid))
+        sender_pn = str(ev.get("sender_pn", ""))
         text = str(ev.get("text", "")).strip()
         if not text:
             return
-        sender_phone = _jid_to_e164(sender_raw)
+        # Prefer real phone number (senderPn/remoteJidAlt) when Baileys v7 sends an @lid JID.
+        sender_phone = _jid_to_e164(sender_pn) if sender_pn else _jid_to_e164(sender_raw)
         cfg = load_channels(home)
         decision = evaluate_incoming_message(sender_phone, text, cfg)
+        # Keep the raw LID note visible so the user knows immediately if a LID didn't match.
+        meta_note = ""
+        if sender_raw.endswith("@lid") and not sender_pn and decision.role == "other":
+            meta_note = f" [LID no mapeado: {sender_phone}]"
         append_live_event(
             direction="inbound",
             sender=sender_phone or sender_raw,
-            content=text,
+            content=text + meta_note,
             role=decision.role,
             action=decision.action,
             home=home,
@@ -373,13 +390,23 @@ class WhatsAppBridgeManager:
                 identity=identity,
                 runtime=runtime,
             )
-            if reply.ok and self.send_raw(jid, reply.content):
+            if reply.ok:
+                sent = self.send_raw(jid, reply.content)
                 append_live_event(
                     direction="outbound",
                     sender=cfg.agent_phone or "agent",
-                    content=reply.content,
+                    content=reply.content if sent else f"[No enviado por WA] {reply.content}",
                     role="agent",
-                    action="reply_master",
+                    action="reply_master" if sent else "send_failed",
+                    home=home,
+                )
+            else:
+                append_live_event(
+                    direction="outbound",
+                    sender="system",
+                    content=f"Error al generar respuesta para WhatsApp: {reply.error}",
+                    role="agent",
+                    action="reply_error",
                     home=home,
                 )
         elif decision.action == "reply_with_instructions" and decision.instructions:
@@ -395,13 +422,23 @@ class WhatsAppBridgeManager:
                 identity=identity,
                 runtime=runtime,
             )
-            if reply.ok and self.send_raw(jid, reply.content):
+            if reply.ok:
+                sent = self.send_raw(jid, reply.content)
                 append_live_event(
                     direction="outbound",
                     sender=cfg.agent_phone or "agent",
-                    content=reply.content,
+                    content=reply.content if sent else f"[No enviado por WA] {reply.content}",
                     role="agent",
-                    action="auto_reply_trained",
+                    action="auto_reply_trained" if sent else "send_failed",
+                    home=home,
+                )
+            else:
+                append_live_event(
+                    direction="outbound",
+                    sender="system",
+                    content=f"Error al generar auto-respuesta: {reply.error}",
+                    role="agent",
+                    action="reply_error",
                     home=home,
                 )
 

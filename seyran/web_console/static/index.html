@@ -1166,6 +1166,10 @@
         <div class="metric-label">WhatsApp / Memoria</div>
         <div class="muted" id="metricExtra">—</div>
       </div>
+      <div class="metric-card" id="conflictsCard" style="display:none; border-color:rgba(240,194,81,0.5);">
+        <div class="metric-label" style="color:var(--warn);">Conflictos Detectados</div>
+        <div class="muted" id="conflictsList" style="color:var(--warn);"></div>
+      </div>
       <div class="section-label" style="margin-top:6px;">Auditoría Reciente</div>
       <div id="auditFeed" class="muted">Sin eventos recientes.</div>
     </aside>
@@ -1790,6 +1794,20 @@
         : "No instalado";
       document.getElementById("metricExtra").textContent =
         `WA: ${data.whatsapp.enabled ? "activo" : "inactivo"} · Mem: ${data.memory.native_count} (${data.memory.active_backend})`;
+
+      const cCard = document.getElementById("conflictsCard");
+      const cList = document.getElementById("conflictsList");
+      if (cCard && cList) {
+        if (data.conflicts && data.conflicts.length) {
+          cCard.style.display = "flex";
+          cList.textContent = data.conflicts
+            .map(c => `PID ${c.pid} (${c.kind})${c.ports.length ? " puerto " + c.ports.join(",") : ""}`)
+            .join(" · ");
+        } else {
+          cCard.style.display = "none";
+          cList.textContent = "";
+        }
+      }
 
       // Orchestrator
       document.getElementById("orchHwSummary").textContent =

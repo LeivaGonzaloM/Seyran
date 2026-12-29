@@ -212,6 +212,12 @@ class WhatsAppUpdateRequest(BaseModel):
     other_chats_instructions: str = Field(default="", max_length=4000)
 
 
+def _get_conflicts():
+    from seyran.conflict_guard import detect_conflicts  # noqa: PLC0415
+
+    return detect_conflicts()
+
+
 def _is_allowed_request_host(request: Request) -> bool:
     raw_host = request.headers.get("host", "").strip()
     if not raw_host:
@@ -533,6 +539,15 @@ def create_app(
                 )
             ),
             "audit_recent": read_audit_events(limit=8, home=h),
+            "conflicts": [
+                {
+                    "pid": c.pid,
+                    "kind": c.kind,
+                    "detail": c.detail,
+                    "ports": c.ports,
+                }
+                for c in _get_conflicts()
+            ],
         }
 
     @app.get("/api/history", dependencies=[Depends(require_auth)])
