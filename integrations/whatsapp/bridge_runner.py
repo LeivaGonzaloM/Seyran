@@ -120,14 +120,16 @@ class WhatsAppBridgeManager:
 
     @staticmethod
     def _patch_bridge_history_sync(bridge_ts: Path) -> None:
-        """Inject messaging-history.set listener into our runtime copy (never touches upstream)."""
+        """Patch Baileys v7 typing and inject history sync (never touches upstream)."""
         if not bridge_ts.is_file():
             return
         text = bridge_ts.read_text(encoding="utf-8")
-        if "messaging-history.set" in text:
-            return
-        marker = 'sock.ev.on("messages.upsert"'
-        snippet = """sock.ev.on("messaging-history.set", (h: any) => {
+        # Fix TS2339 in @whiskeysockets/baileys 7.x where DisconnectReason.unknown does not exist.
+        if "DisconnectReason.unknown" in text:
+            text = text.replace("DisconnectReason.unknown", "0")
+        if "messaging-history.set" not in text:
+            marker = 'sock.ev.on("messages.upsert"'
+            snippet = """sock.ev.on("messaging-history.set", (h: any) => {
       const items: Array<Record<string, unknown>> = [];
       for (const msg of (h.messages || []).slice(-100)) {
         if (!msg.message) continue;
@@ -150,8 +152,9 @@ class WhatsAppBridgeManager:
     });
 
     """
-        if marker in text:
-            bridge_ts.write_text(text.replace(marker, snippet + marker, 1), encoding="utf-8")
+            if marker in text:
+                text = text.replace(marker, snippet + marker, 1)
+        bridge_ts.write_text(text, encoding="utf-8")
 
     def send_raw(self, jid: str, text: str) -> bool:
         with self._lock:
