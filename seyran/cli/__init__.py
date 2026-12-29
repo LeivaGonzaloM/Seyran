@@ -913,6 +913,40 @@ def update_cmd() -> None:
     )
 
 
+@cli.command("search", help="Busca información en internet en tiempo real (ddgs).")
+@click.argument("query")
+@click.option("--limit", default=5, type=int)
+def search_cmd(query: str, limit: int) -> None:
+    from seyran.web_search import search_web  # noqa: PLC0415
+
+    res = search_web(query, max_results=limit)
+    if not res.ok:
+        raise click.ClickException(res.error or "No se pudo buscar en la web.")
+    for idx, hit in enumerate(res.hits, start=1):
+        console.print(f"[bold]{idx}. {hit.title}[/bold]\n   {hit.url}\n   [dim]{hit.snippet}[/dim]")
+
+
+@cli.command("orchestrate", help="Ejecuta una tarea repartiendo áreas entre motores en orquesta.")
+@click.argument("task")
+@click.option(
+    "--area",
+    type=click.Choice(["auto", "code", "web", "build", "arch", "review", "gemini"]),
+    default="auto",
+)
+@click.option("--no-web", is_flag=True, help="No consultar internet antes de delegar.")
+def orchestrate_cmd(task: str, area: str, no_web: bool) -> None:
+    from seyran.router.orchestrator import run_orchestrated_task  # noqa: PLC0415
+
+    steps = run_orchestrated_task(task, area=area, include_web=not no_web, home=get_seyran_home())
+    for step in steps:
+        status = "[green]OK[/green]" if step.ok else "[yellow]ERROR[/yellow]"
+        console.print(f"{status} [bold]{step.engine_id}[/bold] ({step.area})")
+        if step.output:
+            console.print(step.output)
+        if step.error:
+            console.print(f"[dim]{step.error}[/dim]")
+
+
 @cli.command("chat", help="Inicia conversación directa en terminal con historial local.")
 @click.option("--session", "session_id", default=DEFAULT_SESSION_ID, help="ID de sesión local.")
 @click.option("--message", default=None, help="Envía un único mensaje (modo no interactivo).")

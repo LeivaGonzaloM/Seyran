@@ -111,6 +111,13 @@ def find_free_port(host: str = "127.0.0.1") -> int:
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=32000)
     session_id: str = Field(default=DEFAULT_SESSION_ID, max_length=64)
+    use_web: bool = True
+
+
+class OrchestrateRequest(BaseModel):
+    task: str = Field(..., min_length=1, max_length=8000)
+    area: str = Field(default="auto", pattern=r"^(auto|code|web|build|arch|review|gemini)$")
+    include_web: bool = True
 
 
 class IdentityUpdateRequest(BaseModel):
@@ -511,18 +518,56 @@ def create_app(
 
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     def api_chat(req: ChatRequest) -> dict[str, Any]:
+        from seyran.web_search import search_web, should_search_web  # noqa: PLC0415
+
         h = app.state.seyran_home
         identity = load_identity(h)
         runtime = load_runtime(h)
         try:
             past = load_messages(req.session_id, limit=20, home=h)
             messages = [{"role": e.role, "content": e.content} for e in past]
-            messages.append({"role": "user", "content": req.message})
+            user_prompt = req.message
+            web_hits: list[dict[str, str]] = []
+            if req.use_web and should_search_web(req.message):
+                ws = search_web(req.message, max_results=4)
+                if ws.ok and ws.hits:
+                    web_hits = [{"title": x.title, "url": x.url} for x in ws.hits]
+                    user_prompt = (
+                        f"{req.message}\n\n"
+                        "Resultados de búsqueda en internet en tiempo real:\n"
+                        f"{ws.wrapped_context}"
+                    )
+            messages.append({"role": "user", "content": user_prompt})
             append_message(req.session_id, "user", req.message, home=h)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         reply = chat_completion(messages, identity=identity, runtime=runtime)
+        if not reply.ok:
+            # Optional free-tier cloud fallback only when OPENROUTER_API_KEY is configured.
+            from integrations.openrouter import chat_openrouter, is_configured  # noqa: PLC0415
+            from seyran.router.orchestrator import OPENROUTER_FREE_MODELS  # noqa: PLC0415
+
+            if is_configured():
+                or_reply = chat_openrouter(messages, model=OPENROUTER_FREE_MODELS[0])
+                if or_reply.ok:
+                    append_message(
+                        req.session_id,
+                        "assistant",
+                        or_reply.content,
+                        model=or_reply.model,
+                        home=h,
+                    )
+                    return {
+                        "ok": True,
+                        "content": or_reply.content,
+                        "model": or_reply.model,
+                        "host": "openrouter-free",
+                        "web_hits": web_hits,
+                        "error": None,
+                        "session_id": req.session_id,
+                    }
+
         if reply.ok:
             append_message(req.session_id, "assistant", reply.content, model=reply.model, home=h)
         return {
@@ -530,6 +575,7 @@ def create_app(
             "content": reply.content,
             "model": reply.model,
             "host": reply.host,
+            "web_hits": web_hits,
             "error": reply.error,
             "session_id": req.session_id,
         }
@@ -912,6 +958,79 @@ def create_app(
             "model": model_used,
             "error": err_chat,
         }
+
+    @app.get("/api/search", dependencies=[Depends(require_auth)])
+    def api_search(q: str = Query(..., min_length=1, max_length=400)) -> dict[str, Any]:
+        from seyran.web_search import search_web  # noqa: PLC0415
+
+        res = search_web(q, max_results=5)
+        return {
+            "ok": res.ok,
+            "query": res.query,
+            "hits": [{"title": h.title, "url": h.url, "snippet": h.snippet} for h in res.hits],
+            "error": res.error,
+        }
+
+    @app.get("/api/orchestrate/team", dependencies=[Depends(require_auth)])
+    def api_orchestra_team() -> dict[str, Any]:
+        from seyran.router.orchestrator import get_orchestra_team  # noqa: PLC0415
+
+        team = get_orchestra_team(app.state.seyran_home)
+        return {
+            "team": [
+                {
+                    "engine_id": e.engine_id,
+                    "area": e.area,
+                    "tier": e.tier,
+                    "available": e.available,
+                    "detail": e.detail,
+                    "free_models": e.free_models,
+                }
+                for e in team
+            ]
+        }
+
+    @app.post("/api/orchestrate", dependencies=[Depends(require_auth)])
+    def api_orchestrate(req: OrchestrateRequest) -> dict[str, Any]:
+        from seyran.router.orchestrator import run_orchestrated_task  # noqa: PLC0415
+
+        steps = run_orchestrated_task(
+            req.task,
+            area=req.area,
+            include_web=req.include_web,
+            home=app.state.seyran_home,
+        )
+        return {
+            "ok": any(s.ok for s in steps),
+            "steps": [
+                {
+                    "engine_id": s.engine_id,
+                    "area": s.area,
+                    "ok": s.ok,
+                    "output": s.output,
+                    "error": s.error,
+                }
+                for s in steps
+            ],
+        }
+
+    @app.get("/api/whatsapp/bridge/status", dependencies=[Depends(require_auth)])
+    def api_wa_bridge_status() -> dict[str, Any]:
+        from integrations.whatsapp.bridge_runner import BRIDGE_MANAGER  # noqa: PLC0415
+
+        return BRIDGE_MANAGER.status()
+
+    @app.post("/api/whatsapp/bridge/start", dependencies=[Depends(require_auth)])
+    def api_wa_bridge_start() -> dict[str, Any]:
+        from integrations.whatsapp.bridge_runner import BRIDGE_MANAGER  # noqa: PLC0415
+
+        return BRIDGE_MANAGER.start(home=app.state.seyran_home)
+
+    @app.post("/api/whatsapp/bridge/stop", dependencies=[Depends(require_auth)])
+    def api_wa_bridge_stop() -> dict[str, Any]:
+        from integrations.whatsapp.bridge_runner import BRIDGE_MANAGER  # noqa: PLC0415
+
+        return BRIDGE_MANAGER.stop()
 
     return app
 

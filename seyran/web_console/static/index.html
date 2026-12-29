@@ -762,6 +762,7 @@
         <div class="composer-wrap">
           <form class="composer" id="chatForm">
             <button class="icon-btn rec-btn" type="button" id="recordBtn" title="Grabar nota de voz">🎤</button>
+            <button class="icon-btn" type="button" id="webToggleBtn" title="Activar/desactivar búsqueda web en tiempo real" style="border-color:var(--gold); background:var(--gold-glow);">🌐</button>
             <textarea id="chatInput" placeholder="Habla con tu agente local… (Enter para enviar)"></textarea>
             <span class="muted" id="recTimer" style="display:none; font-size:11.5px; white-space:nowrap;">0:00</span>
             <button class="gold" type="submit">Enviar</button>
@@ -772,6 +773,22 @@
       <!-- ORCHESTRATOR VIEW -->
       <section class="view" id="view-orchestrator">
         <div class="scroll-pane">
+          <div class="card">
+            <h2>Orquesta de Motores por Área (Local + Gratuitos)</h2>
+            <div class="muted">Cada motor disponible tiene un área asignada para construir proyectos web y sistemas completos.</div>
+            <div id="orchestraTeam" style="display:grid; gap:6px;"></div>
+            <form id="orchestraForm" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+              <input type="text" id="orchTaskInput" placeholder="Describe una tarea o proyecto para ejecutar en orquesta…" style="flex:1; min-width:220px;" required />
+              <select id="orchAreaSelect" style="width:170px;">
+                <option value="auto">Auto (mejor libre)</option>
+                <option value="code">Código (OpenCode)</option>
+                <option value="arch">Arquitectura (Claude)</option>
+                <option value="gemini">Rápido (Gemini CLI)</option>
+              </select>
+              <button class="gold" type="submit">Ejecutar</button>
+            </form>
+            <div id="orchResults" style="display:grid; gap:8px; margin-top:6px;"></div>
+          </div>
           <div class="grid-2">
             <div class="card">
               <h2>Auto-optimización de Hardware</h2>
@@ -943,6 +960,17 @@
               <div><button class="gold" type="submit">Guardar configuración WhatsApp</button></div>
               <div class="muted" id="waNote"></div>
             </form>
+            <div style="border-top:1px solid var(--border-soft); padding-top:12px; display:grid; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span class="muted">Puente Baileys (QR real de OpenJarvis): <strong id="waBridgeStatus">stopped</strong></span>
+                <div style="display:flex; gap:8px;">
+                  <button class="gold" type="button" id="waStartBridgeBtn">Vincular WhatsApp (QR)</button>
+                  <button class="danger" type="button" id="waStopBridgeBtn">Detener puente</button>
+                </div>
+              </div>
+              <pre id="waQrBox" style="display:none; background:#fff; color:#000; padding:14px; border-radius:12px; font-size:9px; line-height:9px; overflow:auto; max-width:100%; font-family:monospace;"></pre>
+              <div class="muted" id="waBridgeErr" style="color:var(--warn);"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -982,6 +1010,8 @@
     const TOKEN = "__SEYRAN_SESSION_TOKEN__";
     let CURRENT_SESSION = "default";
     let CURRENT_CHANNEL = "console";
+    let USE_LIVE_WEB = true;
+    let WA_BRIDGE_TIMER = null;
     let WSP_TIMER = null;
     let STATE = null;
     let AVATAR_VER = Date.now();
@@ -1167,11 +1197,107 @@
       document.getElementById("loginOverlay").classList.toggle("visible", visible);
     }
 
+    document.getElementById("webToggleBtn").addEventListener("click", () => {
+      USE_LIVE_WEB = !USE_LIVE_WEB;
+      const btn = document.getElementById("webToggleBtn");
+      btn.style.borderColor = USE_LIVE_WEB ? "var(--gold)" : "var(--border-soft)";
+      btn.style.background = USE_LIVE_WEB ? "var(--gold-glow)" : "transparent";
+      btn.title = USE_LIVE_WEB ? "Búsqueda web en tiempo real: ACTIVA" : "Búsqueda web en tiempo real: DESACTIVADA";
+    });
+
+    async function loadOrchestraTeam() {
+      try {
+        const data = await api("/api/orchestrate/team");
+        const box = document.getElementById("orchestraTeam");
+        box.replaceChildren();
+        data.team.forEach(e => {
+          const row = document.createElement("div");
+          row.className = "list-item";
+          const left = document.createElement("div");
+          const t = document.createElement("div");
+          t.textContent = `${e.engine_id} · ${e.area}`;
+          const s = document.createElement("div");
+          s.className = "muted";
+          s.textContent = `${e.tier} · ${e.detail}` + (e.free_models && e.free_models.length ? ` · modelos: ${e.free_models.slice(0, 2).join(", ")}` : "");
+          left.append(t, s);
+          const badge = document.createElement("span");
+          badge.className = "pill " + (e.available ? "ok" : "");
+          badge.textContent = e.available ? "Listo" : "Configurar";
+          row.append(left, badge);
+          box.appendChild(row);
+        });
+      } catch (_) {}
+    }
+
+    document.getElementById("orchestraForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const task = document.getElementById("orchTaskInput").value.trim();
+      const area = document.getElementById("orchAreaSelect").value;
+      if (!task) return;
+      const out = document.getElementById("orchResults");
+      out.textContent = "Ejecutando en orquesta…";
+      try {
+        const res = await api("/api/orchestrate", {
+          method: "POST",
+          body: JSON.stringify({ task, area, include_web: USE_LIVE_WEB }),
+        });
+        out.replaceChildren();
+        res.steps.forEach(st => {
+          const item = document.createElement("div");
+          item.className = "card";
+          item.style.padding = "12px";
+          const h = document.createElement("div");
+          h.style.fontWeight = "600";
+          h.style.color = st.ok ? "var(--ok)" : "var(--warn)";
+          h.textContent = `${st.engine_id} (${st.area}) — ${st.ok ? "OK" : "ERROR"}`;
+          const b = document.createElement("div");
+          b.style.whiteSpace = "pre-wrap";
+          b.style.fontSize = "12.5px";
+          b.textContent = st.output || st.error || "";
+          item.append(h, b);
+          out.appendChild(item);
+        });
+      } catch (err) {
+        out.textContent = err.message;
+      }
+    });
+
+    async function pollWaBridge() {
+      try {
+        const st = await api("/api/whatsapp/bridge/status");
+        document.getElementById("waBridgeStatus").textContent = st.status;
+        document.getElementById("waBridgeErr").textContent = st.last_error || "";
+        const qrBox = document.getElementById("waQrBox");
+        if (st.qr_ascii && st.status === "qr_ready") {
+          qrBox.style.display = "block";
+          qrBox.textContent = st.qr_ascii;
+        } else if (st.status === "connected") {
+          qrBox.style.display = "none";
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById("waStartBridgeBtn").addEventListener("click", async () => {
+      document.getElementById("waBridgeStatus").textContent = "iniciando / instalando puente…";
+      await api("/api/whatsapp/bridge/start", { method: "POST" });
+      if (WA_BRIDGE_TIMER) clearInterval(WA_BRIDGE_TIMER);
+      WA_BRIDGE_TIMER = setInterval(pollWaBridge, 2500);
+      pollWaBridge();
+    });
+
+    document.getElementById("waStopBridgeBtn").addEventListener("click", async () => {
+      await api("/api/whatsapp/bridge/stop", { method: "POST" });
+      if (WA_BRIDGE_TIMER) { clearInterval(WA_BRIDGE_TIMER); WA_BRIDGE_TIMER = null; }
+      pollWaBridge();
+    });
+
     function switchView(name) {
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === name));
       document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${name}`));
       document.getElementById("viewTitle").textContent = VIEW_TITLES[name] || name;
       if (name === "memory") loadMemory().catch(() => {});
+      if (name === "orchestrator") loadOrchestraTeam().catch(() => {});
+      if (name === "profile") pollWaBridge().catch(() => {});
     }
 
     document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -1519,10 +1645,16 @@
       try {
         const res = await api("/api/chat", {
           method: "POST",
-          body: JSON.stringify({ message: text, session_id: CURRENT_SESSION }),
+          body: JSON.stringify({ message: text, session_id: CURRENT_SESSION, use_web: USE_LIVE_WEB }),
         });
-        if (res.ok) appendBubble("assistant", res.content, res.model);
-        else appendBubble("assistant", res.error || "Error al consultar modelo local.", "Aviso", true);
+        if (res.ok) {
+          const sources = (res.web_hits && res.web_hits.length)
+            ? "\n\nFuentes web:\n" + res.web_hits.map(h => `• ${h.title}: ${h.url}`).join("\n")
+            : "";
+          appendBubble("assistant", res.content + sources, res.web_hits && res.web_hits.length ? `${res.model} · web` : res.model);
+        } else {
+          appendBubble("assistant", res.error || "Error al consultar modelo local.", "Aviso", true);
+        }
       } catch (err) {
         appendBubble("assistant", err.message, "Error", true);
       }

@@ -1,0 +1,306 @@
+"""Live WhatsApp Baileys QR bridge runner wrapping OpenJarvis's bundled bridge.
+
+Never modifies OpenJarvis core: copies the TypeScript bridge source into
+SEYRAN_HOME/whatsapp_bridge/, installs/builds it there on demand, and manages
+the Node.js subprocess over JSON-line stdio.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from integrations.whatsapp import (
+    append_live_event,
+    evaluate_incoming_message,
+)
+from seyran.config import load_channels, load_identity, load_runtime
+from seyran.llm_client import chat_completion
+from seyran.paths import ensure_secure_dir, get_seyran_home, get_whatsapp_auth_dir
+
+_DIGITS_RE = re.compile(r"\D+")
+
+
+def _find_openjarvis_bridge_src() -> Path | None:
+    try:
+        import openjarvis.channels.whatsapp_baileys as wb  # noqa: PLC0415
+
+        candidate = Path(wb.__file__).parent / "whatsapp_baileys_bridge"
+        if candidate.is_dir() and (candidate / "package.json").is_file():
+            return candidate
+    except Exception:
+        return None
+    return None
+
+
+def _jid_to_e164(jid: str) -> str:
+    base = jid.split("@", 1)[0].split(":", 1)[0]
+    digits = _DIGITS_RE.sub("", base)
+    return f"+{digits}" if digits else ""
+
+
+@dataclass
+class BridgeState:
+    status: str = "stopped"  # stopped|installing|starting|qr_ready|connected|disconnected|error
+    qr_data: str = ""
+    qr_ascii: str = ""
+    last_error: str = ""
+    auth_dir: str = ""
+
+
+class WhatsAppBridgeManager:
+    """Singleton background manager for the local Node.js Baileys bridge."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._proc: subprocess.Popen[str] | None = None
+        self._reader: threading.Thread | None = None
+        self._stderr_reader: threading.Thread | None = None
+        self._state = BridgeState()
+        self._home: Path | None = None
+        self._ansi_re = re.compile(r"\x1b\[[0-9;]*m")
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "status": self._state.status,
+                "running": self._proc is not None and self._proc.poll() is None,
+                "qr_data": self._state.qr_data,
+                "qr_ascii": self._state.qr_ascii,
+                "last_error": self._state.last_error,
+                "auth_dir": self._state.auth_dir,
+            }
+
+    def _prepare_runtime_dir(self, home: Path) -> Path:
+        if not shutil.which("node"):
+            raise RuntimeError("Node.js no está instalado en PATH.")
+        src = _find_openjarvis_bridge_src()
+        if src is None:
+            raise RuntimeError("No se encontró el puente whatsapp_baileys_bridge en OpenJarvis.")
+        runtime = ensure_secure_dir(home / "whatsapp_bridge")
+        for item in ("package.json", "package-lock.json", "tsconfig.json"):
+            p = src / item
+            if p.is_file():
+                shutil.copy2(p, runtime / item)
+        src_ts = src / "src"
+        dst_ts = runtime / "src"
+        if src_ts.is_dir():
+            if dst_ts.exists():
+                shutil.rmtree(dst_ts)
+            shutil.copytree(src_ts, dst_ts)
+
+        if not (runtime / "node_modules").is_dir():
+            with self._lock:
+                self._state.status = "installing"
+            subprocess.run(
+                ["npm", "install", "--no-audit", "--no-fund"],
+                cwd=runtime,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        dist_js = runtime / "dist" / "bridge.js"
+        if not dist_js.is_file():
+            subprocess.run(
+                ["npm", "run", "build"],
+                cwd=runtime,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        return dist_js
+
+    def send_raw(self, jid: str, text: str) -> bool:
+        with self._lock:
+            proc = self._proc
+        if proc is None or proc.poll() is not None or proc.stdin is None:
+            return False
+        payload = json.dumps({"type": "send", "jid": jid, "text": text}) + "\n"
+        try:
+            proc.stdin.write(payload)
+            proc.stdin.flush()
+            return True
+        except OSError:
+            return False
+
+    def start(self, home: Path | None = None) -> dict[str, Any]:
+        target_home = home or get_seyran_home()
+        with self._lock:
+            if self._proc is not None and self._proc.poll() is None:
+                return self.status()
+            self._home = target_home
+            self._state = BridgeState(
+                status="starting",
+                auth_dir=str(ensure_secure_dir(get_whatsapp_auth_dir(target_home))),
+            )
+
+        def _boot() -> None:
+            try:
+                dist_js = self._prepare_runtime_dir(target_home)
+                auth_dir = ensure_secure_dir(get_whatsapp_auth_dir(target_home))
+                proc = subprocess.Popen(
+                    ["node", str(dist_js), "--auth-dir", str(auth_dir)],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    bufsize=1,
+                )
+                with self._lock:
+                    self._proc = proc
+                    self._state.status = "starting"
+                self._reader = threading.Thread(
+                    target=self._read_stdout,
+                    args=(proc, target_home),
+                    daemon=True,
+                )
+                self._stderr_reader = threading.Thread(
+                    target=self._read_stderr,
+                    args=(proc,),
+                    daemon=True,
+                )
+                self._reader.start()
+                self._stderr_reader.start()
+            except subprocess.CalledProcessError as exc:
+                err = (exc.stderr or exc.stdout or str(exc))[:400]
+                with self._lock:
+                    self._state.status = "error"
+                    self._state.last_error = f"Error compilando puente Baileys: {err}"
+            except Exception as exc:
+                with self._lock:
+                    self._state.status = "error"
+                    self._state.last_error = str(exc)
+
+        threading.Thread(target=_boot, daemon=True).start()
+        return self.status()
+
+    def _read_stderr(self, proc: subprocess.Popen[str]) -> None:
+        if proc.stderr is None:
+            return
+        buf: list[str] = []
+        for line in proc.stderr:
+            clean = self._ansi_re.sub("", line).rstrip("\n")
+            if clean.strip():
+                buf.append(clean)
+                if len(buf) > 40:
+                    buf = buf[-40:]
+                with self._lock:
+                    self._state.qr_ascii = "\n".join(buf)
+
+    def _read_stdout(self, proc: subprocess.Popen[str], home: Path) -> None:
+        if proc.stdout is None:
+            return
+        for raw_line in proc.stdout:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            ev_type = ev.get("type")
+            if ev_type == "qr":
+                with self._lock:
+                    self._state.status = "qr_ready"
+                    self._state.qr_data = str(ev.get("data", ""))
+            elif ev_type == "status":
+                st = str(ev.get("status", "disconnected"))
+                with self._lock:
+                    self._state.status = st
+                    if st == "connected":
+                        self._state.qr_data = ""
+                        self._state.qr_ascii = ""
+            elif ev_type == "error":
+                with self._lock:
+                    self._state.last_error = str(ev.get("message", ""))
+            elif ev_type == "message":
+                self._handle_incoming(ev, home)
+        with self._lock:
+            if self._state.status not in {"error"}:
+                self._state.status = "disconnected"
+
+    def _handle_incoming(self, ev: dict[str, Any], home: Path) -> None:
+        jid = str(ev.get("jid", ""))
+        sender_raw = str(ev.get("sender", jid))
+        text = str(ev.get("text", "")).strip()
+        if not text:
+            return
+        sender_phone = _jid_to_e164(sender_raw)
+        cfg = load_channels(home)
+        decision = evaluate_incoming_message(sender_phone, text, cfg)
+        append_live_event(
+            direction="inbound",
+            sender=sender_phone or sender_raw,
+            content=text,
+            role=decision.role,
+            action=decision.action,
+            home=home,
+        )
+        if decision.action == "execute_master":
+            identity = load_identity(home)
+            runtime = load_runtime(home)
+            reply = chat_completion(
+                [{"role": "user", "content": text}],
+                identity=identity,
+                runtime=runtime,
+            )
+            if reply.ok and self.send_raw(jid, reply.content):
+                append_live_event(
+                    direction="outbound",
+                    sender=cfg.agent_phone or "agent",
+                    content=reply.content,
+                    role="agent",
+                    action="reply_master",
+                    home=home,
+                )
+        elif decision.action == "reply_with_instructions" and decision.instructions:
+            identity = load_identity(home)
+            runtime = load_runtime(home)
+            prompt = (
+                f"Instrucciones del Maestro para responder a un contacto externo "
+                f"(sin privilegios administrativos):\n{decision.instructions}\n\n"
+                f"{decision.wrapped_content}"
+            )
+            reply = chat_completion(
+                [{"role": "user", "content": prompt}],
+                identity=identity,
+                runtime=runtime,
+            )
+            if reply.ok and self.send_raw(jid, reply.content):
+                append_live_event(
+                    direction="outbound",
+                    sender=cfg.agent_phone or "agent",
+                    content=reply.content,
+                    role="agent",
+                    action="auto_reply_trained",
+                    home=home,
+                )
+
+    def stop(self) -> dict[str, Any]:
+        with self._lock:
+            proc = self._proc
+            self._proc = None
+        if proc is not None and proc.poll() is None:
+            try:
+                if proc.stdin:
+                    proc.stdin.write(json.dumps({"type": "disconnect"}) + "\n")
+                    proc.stdin.flush()
+            except OSError:
+                pass
+            proc.terminate()
+        with self._lock:
+            self._state.status = "stopped"
+            self._state.qr_data = ""
+            self._state.qr_ascii = ""
+        return self.status()
+
+
+BRIDGE_MANAGER = WhatsAppBridgeManager()
+
+__all__ = ["BRIDGE_MANAGER", "BridgeState", "WhatsAppBridgeManager"]
