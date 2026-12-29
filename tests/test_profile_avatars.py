@@ -115,3 +115,55 @@ def test_bare_seyran_launches_console_with_open_browser(monkeypatch) -> None:
     assert called["host"] == "127.0.0.1"
     assert called["port"] == 0
     assert called["open_browser"] is True
+
+
+def test_web_whatsapp_dual_number_validation(tmp_path: Path) -> None:
+    token = "wa-test-token"
+    app = create_app(home=tmp_path, session_token=token)
+    client = TestClient(app)
+    headers = {TOKEN_HEADER_NAME: token}
+
+    # Same phone rejected
+    bad_same = client.post(
+        "/api/whatsapp",
+        headers=headers,
+        json={
+            "enabled": True,
+            "master_phone": "+5491100000001",
+            "agent_phone": "+5491100000001",
+            "other_chats_mode": "relay",
+        },
+    )
+    assert bad_same.status_code == 400
+
+    # auto_reply without instructions rejected
+    bad_auto = client.post(
+        "/api/whatsapp",
+        headers=headers,
+        json={
+            "enabled": True,
+            "master_phone": "+5491100000001",
+            "agent_phone": "+5491100000002",
+            "other_chats_mode": "auto_reply",
+            "other_chats_instructions": "",
+        },
+    )
+    assert bad_auto.status_code == 400
+
+    ok_save = client.post(
+        "/api/whatsapp",
+        headers=headers,
+        json={
+            "enabled": True,
+            "master_phone": "+5491100000001",
+            "agent_phone": "+5491100000002",
+            "other_chats_mode": "auto_reply",
+            "relay_to_master": True,
+            "other_chats_instructions": "Solo confirmar recepción.",
+        },
+    )
+    assert ok_save.status_code == 200
+    saved = client.get("/api/whatsapp", headers=headers).json()
+    assert saved["master_phone"] == "+5491100000001"
+    assert saved["agent_phone"] == "+5491100000002"
+    assert saved["other_chats_instructions"] == "Solo confirmar recepción."

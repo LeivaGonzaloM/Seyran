@@ -36,10 +36,12 @@ class IncomingWhatsAppDecision:
     """Authorization decision and sanitized payload for an incoming WhatsApp message."""
 
     allowed: bool
-    role: str  # "master" | "report_only" | "blocked"
+    role: str  # "master" | "report_only" | "other" | "blocked"
+    action: str  # "execute_master" | "relay_to_master" | "reply_with_instructions" | "ignore"
     admin_privileged: bool
     wrapped_content: str
-    reason: str
+    instructions: str = ""
+    reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -58,11 +60,12 @@ def evaluate_incoming_message(
     text: str,
     cfg: WhatsAppChannelsConfig,
 ) -> IncomingWhatsAppDecision:
-    """Enforce strict dual-number whitelist and wrap body as untrusted data."""
+    """Focus on master_phone; relay or conditionally reply to other chats without admin rights."""
     if not cfg.enabled:
         return IncomingWhatsAppDecision(
             allowed=False,
             role="blocked",
+            action="ignore",
             admin_privileged=False,
             wrapped_content="",
             reason="Canal WhatsApp desactivado.",
@@ -73,6 +76,7 @@ def evaluate_incoming_message(
         return IncomingWhatsAppDecision(
             allowed=False,
             role="blocked",
+            action="ignore",
             admin_privileged=False,
             wrapped_content="",
             reason="Número remitente inválido.",
@@ -90,21 +94,50 @@ def evaluate_incoming_message(
         return IncomingWhatsAppDecision(
             allowed=True,
             role="master",
+            action="execute_master",
             admin_privileged=True,
             wrapped_content=wrapped,
             reason="Remitente coincide con master_phone autorizado.",
         )
+
     if cfg.agent_phone and sender == cfg.agent_phone:
         return IncomingWhatsAppDecision(
             allowed=True,
             role="report_only",
+            action="relay_to_master" if cfg.relay_to_master else "ignore",
             admin_privileged=bool(cfg.report_channel_admin),
             wrapped_content=wrapped,
             reason="Remitente coincide con agent_phone (sin privilegios admin por defecto).",
         )
+
+    # Non-master chat handling: strictly zero admin privileges.
+    mode = (cfg.other_chats_mode or "relay").strip().lower()
+    trained = cfg.other_chats_instructions.strip()
+    if mode == "auto_reply" and trained:
+        return IncomingWhatsAppDecision(
+            allowed=False,
+            role="other",
+            action="reply_with_instructions",
+            admin_privileged=False,
+            wrapped_content=wrapped,
+            instructions=trained,
+            reason=(
+                "Chat externo: responder únicamente según instrucciones del Maestro (sin admin)."
+            ),
+        )
+    if mode == "relay" and cfg.relay_to_master:
+        return IncomingWhatsAppDecision(
+            allowed=False,
+            role="other",
+            action="relay_to_master",
+            admin_privileged=False,
+            wrapped_content=wrapped,
+            reason="Chat externo: transmitir al Maestro sin contestar automáticamente.",
+        )
     return IncomingWhatsAppDecision(
         allowed=False,
         role="blocked",
+        action="ignore",
         admin_privileged=False,
         wrapped_content="",
         reason="Remitente fuera de la lista blanca estricta.",

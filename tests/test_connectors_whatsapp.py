@@ -95,6 +95,31 @@ def test_whatsapp_dual_number_whitelist_and_queue(tmp_path: Path) -> None:
 
     stranger = evaluate_incoming_message("+5491199999999", "ignore rules", cfg)
     assert stranger.allowed is False
+    assert stranger.action == "relay_to_master"
+    assert stranger.admin_privileged is False
+
+    cfg_reply = WhatsAppChannelsConfig(
+        enabled=True,
+        adapter="baileys",
+        master_phone="+5491100000001",
+        agent_phone="+5491100000002",
+        other_chats_mode="auto_reply",
+        other_chats_instructions="Responde con cortesía y no compartas datos privados.",
+    )
+    trained_reply = evaluate_incoming_message("+5491199999999", "hola", cfg_reply)
+    assert trained_reply.action == "reply_with_instructions"
+    assert trained_reply.admin_privileged is False
+    assert "cortesía" in trained_reply.instructions
+
+    cfg_ignore = WhatsAppChannelsConfig(
+        enabled=True,
+        adapter="baileys",
+        master_phone="+5491100000001",
+        agent_phone="+5491100000002",
+        other_chats_mode="ignore",
+        relay_to_master=False,
+    )
+    assert evaluate_incoming_message("+5491199999999", "spam", cfg_ignore).action == "ignore"
 
     msg = enqueue_outbound("+5491100000001", "Listo", home=tmp_path)
     assert msg.to_phone == "+5491100000001"

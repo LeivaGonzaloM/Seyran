@@ -19,11 +19,13 @@ from seyran.config import (
     ConnectorsConfig,
     IdentityConfig,
     MasterContext,
+    WhatsAppChannelsConfig,
     load_channels,
     load_connectors,
     load_identity,
     load_runtime,
     render_system_prompt,
+    save_channels,
     save_connectors,
     save_identity,
 )
@@ -128,6 +130,16 @@ class AuthConfigureRequest(BaseModel):
 class MemoryCreateRequest(BaseModel):
     content: str = Field(..., min_length=1, max_length=4000)
     tags: list[str] = Field(default_factory=list)
+
+
+class WhatsAppUpdateRequest(BaseModel):
+    enabled: bool = False
+    adapter: str = Field(default="baileys", pattern=r"^(baileys|cloud_api)$")
+    master_phone: str = Field(default="", max_length=32)
+    agent_phone: str = Field(default="", max_length=32)
+    other_chats_mode: str = Field(default="relay", pattern=r"^(relay|ignore|auto_reply)$")
+    relay_to_master: bool = True
+    other_chats_instructions: str = Field(default="", max_length=4000)
 
 
 def _is_allowed_request_host(request: Request) -> bool:
@@ -370,8 +382,13 @@ def create_app(
             "whatsapp": {
                 "enabled": channels.enabled,
                 "adapter": channels.adapter,
+                "master_phone": channels.master_phone,
+                "agent_phone": channels.agent_phone,
                 "master_phone_configured": bool(channels.master_phone),
                 "agent_phone_configured": bool(channels.agent_phone),
+                "other_chats_mode": channels.other_chats_mode,
+                "relay_to_master": channels.relay_to_master,
+                "other_chats_instructions": channels.other_chats_instructions,
             },
             "connectors": connectors.model_dump(),
             "providers": [
@@ -627,6 +644,51 @@ def create_app(
 
         store, _ = get_memory_store(app.state.seyran_home)
         return {"ok": True, "deleted": store.forget(item_id)}
+
+    @app.get("/api/whatsapp", dependencies=[Depends(require_auth)])
+    def api_get_whatsapp() -> dict[str, Any]:
+        cfg = load_channels(app.state.seyran_home)
+        return cfg.model_dump()
+
+    @app.post("/api/whatsapp", dependencies=[Depends(require_auth)])
+    def api_update_whatsapp(req: WhatsAppUpdateRequest) -> dict[str, Any]:
+        from seyran.onboarding import normalize_e164  # noqa: PLC0415
+
+        try:
+            master_p = normalize_e164(req.master_phone)
+            agent_p = normalize_e164(req.agent_phone)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if master_p and agent_p and master_p == agent_p:
+            raise HTTPException(
+                status_code=400,
+                detail="master_phone y agent_phone deben ser números distintos.",
+            )
+        if req.other_chats_mode == "auto_reply" and not req.other_chats_instructions.strip():
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Para activar respuesta automática a otros chats debes indicar instrucciones."
+                ),
+            )
+        cfg = WhatsAppChannelsConfig(
+            enabled=req.enabled,
+            adapter=req.adapter,
+            master_phone=master_p,
+            agent_phone=agent_p,
+            strict_whitelist=True,
+            report_channel_admin=False,
+            other_chats_mode=req.other_chats_mode,
+            relay_to_master=req.relay_to_master,
+            other_chats_instructions=req.other_chats_instructions.strip(),
+        )
+        save_channels(cfg, home=app.state.seyran_home)
+        append_audit_event(
+            "whatsapp_config_updated",
+            {"enabled": cfg.enabled, "other_chats_mode": cfg.other_chats_mode},
+            home=app.state.seyran_home,
+        )
+        return {"ok": True, "whatsapp": cfg.model_dump()}
 
     return app
 

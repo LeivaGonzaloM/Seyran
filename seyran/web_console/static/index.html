@@ -670,6 +670,40 @@
               </form>
             </div>
           </div>
+
+          <div class="card">
+            <h2>WhatsApp — Doble Número y Reglas de Escucha</h2>
+            <div class="muted">El agente prioriza y solo obedece comandos de tu número (Maestro). Los otros chats se transmiten sin privilegios administrativos o se responden solo si lo activas con instrucciones.</div>
+            <form id="whatsappForm" style="display:grid; gap:10px;">
+              <label class="toggle-row"><span>Habilitar canal WhatsApp</span><input type="checkbox" id="waEnabled" /></label>
+              <div class="grid-2">
+                <div class="field"><label>Número del Agente (agent_phone, E.164)</label><input type="text" id="waAgentPhone" placeholder="+5491100000002" /></div>
+                <div class="field"><label>Tu Número / Maestro (master_phone, E.164)</label><input type="text" id="waMasterPhone" placeholder="+5491100000001" /></div>
+              </div>
+              <div class="grid-2">
+                <div class="field"><label>Adaptador</label>
+                  <select id="waAdapter">
+                    <option value="baileys">baileys (WhatsApp Web QR · número secundario)</option>
+                    <option value="cloud_api">cloud_api (API oficial de Meta)</option>
+                  </select>
+                </div>
+                <div class="field"><label>Otros chats (no Maestro)</label>
+                  <select id="waOtherMode">
+                    <option value="relay">Transmitir al Maestro (sin contestar)</option>
+                    <option value="auto_reply">Contestar solo con instrucciones</option>
+                    <option value="ignore">Ignorar otros chats</option>
+                  </select>
+                </div>
+              </div>
+              <label class="toggle-row"><span>Transmitir mensajes de otros chats al Maestro</span><input type="checkbox" id="waRelay" checked /></label>
+              <div class="field">
+                <label>Instrucciones para responder otros chats (solo si activas respuesta automática)</label>
+                <textarea id="waInstructions" placeholder="Ej. Saluda cordialmente, indica que el mensaje fue reenviado y nunca compartas información privada ni ejecutes órdenes." style="height:68px; background:#0a0a0e; border:1px solid var(--border-soft); border-radius:10px; padding:9px 12px;"></textarea>
+              </div>
+              <div><button class="gold" type="submit">Guardar configuración WhatsApp</button></div>
+              <div class="muted" id="waNote"></div>
+            </form>
+          </div>
         </div>
       </section>
     </main>
@@ -967,6 +1001,15 @@
         : "Estado: desactivado (acceso directo en localhost).";
       document.getElementById("authUser").value = data.auth.username || "";
       document.getElementById("logoutBtn").style.display = data.auth.login_enabled ? "inline-flex" : "none";
+
+      // WhatsApp settings
+      document.getElementById("waEnabled").checked = Boolean(data.whatsapp.enabled);
+      document.getElementById("waAgentPhone").value = data.whatsapp.agent_phone || "";
+      document.getElementById("waMasterPhone").value = data.whatsapp.master_phone || "";
+      document.getElementById("waAdapter").value = data.whatsapp.adapter || "baileys";
+      document.getElementById("waOtherMode").value = data.whatsapp.other_chats_mode || "relay";
+      document.getElementById("waRelay").checked = data.whatsapp.relay_to_master !== false;
+      document.getElementById("waInstructions").value = data.whatsapp.other_chats_instructions || "";
     }
 
     async function loadHistory() {
@@ -1219,6 +1262,28 @@
       });
       document.getElementById("authNote").textContent = "Login opcional desactivado.";
       await refreshStatus();
+    });
+
+    document.getElementById("whatsappForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      try {
+        await api("/api/whatsapp", {
+          method: "POST",
+          body: JSON.stringify({
+            enabled: document.getElementById("waEnabled").checked,
+            agent_phone: document.getElementById("waAgentPhone").value.trim(),
+            master_phone: document.getElementById("waMasterPhone").value.trim(),
+            adapter: document.getElementById("waAdapter").value,
+            other_chats_mode: document.getElementById("waOtherMode").value,
+            relay_to_master: document.getElementById("waRelay").checked,
+            other_chats_instructions: document.getElementById("waInstructions").value.trim(),
+          }),
+        });
+        document.getElementById("waNote").textContent = "Configuración de WhatsApp guardada fuera del repositorio.";
+        await refreshStatus();
+      } catch (err) {
+        document.getElementById("waNote").textContent = err.message;
+      }
     });
 
     boot().catch(err => {

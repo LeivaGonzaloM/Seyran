@@ -52,6 +52,9 @@ class WhatsAppChannelsConfig(BaseModel):
     agent_phone: str = ""
     strict_whitelist: bool = True
     report_channel_admin: bool = False
+    other_chats_mode: str = "relay"  # "relay" | "ignore" | "auto_reply"
+    relay_to_master: bool = True
+    other_chats_instructions: str = ""
 
 
 class RuntimeConfig(BaseModel):
