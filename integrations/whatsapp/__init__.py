@@ -203,18 +203,21 @@ def append_live_event(
     content: str,
     role: str = "master",
     action: str = "execute_master",
+    msg_id: str = "",
+    timestamp: str = "",
     home: Path | None = None,
 ) -> dict[str, str]:
     """Append an event to the local WhatsApp live feed log (0600)."""
     queue_dir = ensure_secure_dir(get_queue_dir(home))
     feed_file = queue_dir / "whatsapp_live.jsonl"
     entry = {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": timestamp or datetime.now(timezone.utc).isoformat(),
         "direction": direction,
         "sender": sender,
         "role": role,
         "action": action,
         "content": content,
+        "msg_id": msg_id,
     }
     with feed_file.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
@@ -224,6 +227,67 @@ def append_live_event(
         except OSError:
             pass
     return entry
+
+
+def sync_history_events(
+    events: list[dict[str, str]],
+    *,
+    home: Path | None = None,
+) -> int:
+    """Persist historical WhatsApp messages without duplicates or auto-replies."""
+    queue_dir = ensure_secure_dir(get_queue_dir(home))
+    feed_file = queue_dir / "whatsapp_live.jsonl"
+    existing_ids: set[str] = set()
+    existing_rows: list[dict[str, str]] = []
+    if feed_file.is_file():
+        for line in feed_file.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                raw = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(raw, dict):
+                row = {k: str(v) for k, v in raw.items()}
+                existing_rows.append(row)
+                mid = row.get("msg_id", "")
+                if mid:
+                    existing_ids.add(mid)
+
+    added = 0
+    for ev in events:
+        mid = str(ev.get("msg_id", "")).strip()
+        if mid and mid in existing_ids:
+            continue
+        content = str(ev.get("content", "")).strip()
+        if not content:
+            continue
+        row = {
+            "timestamp": str(ev.get("timestamp") or datetime.now(timezone.utc).isoformat()),
+            "direction": str(ev.get("direction", "inbound")),
+            "sender": str(ev.get("sender", "")),
+            "role": str(ev.get("role", "other")),
+            "action": str(ev.get("action", "history_sync")),
+            "content": content,
+            "msg_id": mid,
+        }
+        existing_rows.append(row)
+        if mid:
+            existing_ids.add(mid)
+        added += 1
+
+    if added:
+        existing_rows.sort(key=lambda r: r.get("timestamp", ""))
+        feed_file.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in existing_rows[-500:]),
+            encoding="utf-8",
+        )
+        if os.name == "posix":
+            try:
+                os.chmod(feed_file, 0o600)
+            except OSError:
+                pass
+    return added
 
 
 def list_live_feed(*, limit: int = 100, home: Path | None = None) -> list[dict[str, str]]:
@@ -279,4 +343,5 @@ __all__ = [
     "list_live_feed",
     "list_outbound_queue",
     "prepare_pairing",
+    "sync_history_events",
 ]

@@ -869,14 +869,17 @@ def create_app(
     @app.get("/api/whatsapp/feed", dependencies=[Depends(require_auth)])
     def api_whatsapp_feed(limit: int = Query(default=100, ge=1, le=200)) -> dict[str, Any]:
         from integrations.whatsapp import list_live_feed, list_outbound_queue  # noqa: PLC0415
+        from integrations.whatsapp.bridge_runner import BRIDGE_MANAGER  # noqa: PLC0415
 
         h = app.state.seyran_home
         cfg = load_channels(h)
+        br = BRIDGE_MANAGER.status()
         return {
             "enabled": cfg.enabled,
             "master_phone": cfg.master_phone,
             "agent_phone": cfg.agent_phone,
             "other_chats_mode": cfg.other_chats_mode,
+            "bridge_status": br["status"],
             "feed": list_live_feed(limit=limit, home=h),
             "pending_queue": len(list_outbound_queue(home=h)),
         }

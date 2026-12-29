@@ -13,12 +13,14 @@ import shutil
 import subprocess
 import threading
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from integrations.whatsapp import (
     append_live_event,
     evaluate_incoming_message,
+    sync_history_events,
 )
 from seyran.config import load_channels, load_identity, load_runtime
 from seyran.llm_client import chat_completion
@@ -94,6 +96,7 @@ class WhatsAppBridgeManager:
             if dst_ts.exists():
                 shutil.rmtree(dst_ts)
             shutil.copytree(src_ts, dst_ts)
+            self._patch_bridge_history_sync(dst_ts / "bridge.ts")
 
         if not (runtime / "node_modules").is_dir():
             with self._lock:
@@ -106,15 +109,49 @@ class WhatsAppBridgeManager:
                 text=True,
             )
         dist_js = runtime / "dist" / "bridge.js"
-        if not dist_js.is_file():
-            subprocess.run(
-                ["npm", "run", "build"],
-                cwd=runtime,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
+        subprocess.run(
+            ["npm", "run", "build"],
+            cwd=runtime,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         return dist_js
+
+    @staticmethod
+    def _patch_bridge_history_sync(bridge_ts: Path) -> None:
+        """Inject messaging-history.set listener into our runtime copy (never touches upstream)."""
+        if not bridge_ts.is_file():
+            return
+        text = bridge_ts.read_text(encoding="utf-8")
+        if "messaging-history.set" in text:
+            return
+        marker = 'sock.ev.on("messages.upsert"'
+        snippet = """sock.ev.on("messaging-history.set", (h: any) => {
+      const items: Array<Record<string, unknown>> = [];
+      for (const msg of (h.messages || []).slice(-100)) {
+        if (!msg.message) continue;
+        const body =
+          msg.message.conversation ||
+          msg.message.extendedTextMessage?.text ||
+          "";
+        if (!body) continue;
+        const tsNum = Number(msg.messageTimestamp || 0);
+        items.push({
+          jid: msg.key?.remoteJid || "",
+          sender: msg.key?.participant || msg.key?.remoteJid || "",
+          from_me: Boolean(msg.key?.fromMe),
+          text: body,
+          message_id: msg.key?.id || "",
+          timestamp: tsNum > 0 ? new Date(tsNum * 1000).toISOString() : "",
+        });
+      }
+      if (items.length > 0) emit({ type: "history", items });
+    });
+
+    """
+        if marker in text:
+            bridge_ts.write_text(text.replace(marker, snippet + marker, 1), encoding="utf-8")
 
     def send_raw(self, jid: str, text: str) -> bool:
         with self._lock:
@@ -219,11 +256,51 @@ class WhatsAppBridgeManager:
             elif ev_type == "error":
                 with self._lock:
                     self._state.last_error = str(ev.get("message", ""))
+            elif ev_type == "history":
+                self._handle_history(ev, home)
             elif ev_type == "message":
                 self._handle_incoming(ev, home)
         with self._lock:
             if self._state.status not in {"error"}:
                 self._state.status = "disconnected"
+
+    def _handle_history(self, ev: dict[str, Any], home: Path) -> None:
+        raw_items = ev.get("items")
+        if not isinstance(raw_items, list):
+            return
+        cfg = load_channels(home)
+        prepared: list[dict[str, str]] = []
+        for item in raw_items:
+            if not isinstance(item, dict):
+                continue
+            text = str(item.get("text", "")).strip()
+            if not text:
+                continue
+            jid = str(item.get("jid", ""))
+            sender_raw = str(item.get("sender", jid))
+            sender_phone = _jid_to_e164(sender_raw)
+            from_me = bool(item.get("from_me", False))
+            role = (
+                "agent"
+                if from_me
+                else (
+                    "master" if (cfg.master_phone and sender_phone == cfg.master_phone) else "other"
+                )
+            )
+            prepared.append(
+                {
+                    "timestamp": str(
+                        item.get("timestamp") or datetime.now(timezone.utc).isoformat()
+                    ),
+                    "direction": "outbound" if from_me else "inbound",
+                    "sender": sender_phone or sender_raw,
+                    "role": role,
+                    "action": "history_sync",
+                    "content": text,
+                    "msg_id": str(item.get("message_id", "")),
+                }
+            )
+        sync_history_events(prepared, home=home)
 
     def _handle_incoming(self, ev: dict[str, Any], home: Path) -> None:
         jid = str(ev.get("jid", ""))

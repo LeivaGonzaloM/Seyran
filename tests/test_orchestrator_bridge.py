@@ -52,3 +52,34 @@ def test_orchestra_team_and_api_endpoints(tmp_path: Path) -> None:
     res_br = client.get("/api/whatsapp/bridge/status", headers=headers)
     assert res_br.status_code == 200
     assert "status" in res_br.json()
+
+
+def test_whatsapp_history_sync_deduplicates(tmp_path: Path) -> None:
+    from integrations.whatsapp import list_live_feed, sync_history_events  # noqa: PLC0415
+
+    events = [
+        {
+            "msg_id": "m1",
+            "sender": "+5491100000001",
+            "direction": "inbound",
+            "role": "master",
+            "action": "history_sync",
+            "content": "Primer mensaje sincronizado",
+            "timestamp": "2026-12-29T01:00:00+00:00",
+        },
+        {
+            "msg_id": "m2",
+            "sender": "+5491100000002",
+            "direction": "outbound",
+            "role": "agent",
+            "action": "history_sync",
+            "content": "Respuesta histórica",
+            "timestamp": "2026-12-29T01:01:00+00:00",
+        },
+    ]
+    assert sync_history_events(events, home=tmp_path) == 2
+    assert sync_history_events(events, home=tmp_path) == 0
+    feed = list_live_feed(home=tmp_path)
+    assert len(feed) == 2
+    assert feed[0]["msg_id"] == "m1"
+    assert feed[1]["msg_id"] == "m2"

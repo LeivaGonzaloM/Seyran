@@ -1260,10 +1260,19 @@
         const h1 = document.createElement("h1");
         h1.textContent = "WhatsApp en vivo";
         const p = document.createElement("p");
+        const st = data.bridge_status || "stopped";
         p.textContent = data.enabled
-          ? `Escuchando a Maestro (${data.master_phone || "sin configurar"}) · Modo otros chats: ${data.other_chats_mode} · Cola pendiente: ${data.pending_queue}.`
+          ? `Estado puente: ${st} · Maestro: ${data.master_phone || "sin configurar"} · Modo otros chats: ${data.other_chats_mode} · Cola: ${data.pending_queue}.`
           : "Canal WhatsApp aún desactivado. Configura agent_phone y master_phone en Perfil y Acceso.";
-        hero.append(h1, p);
+        const actions = document.createElement("div");
+        actions.style.cssText = "display:flex; gap:10px; flex-wrap:wrap; justify-content:center;";
+        const linkBtn = document.createElement("button");
+        linkBtn.type = "button";
+        linkBtn.className = "gold";
+        linkBtn.textContent = st === "connected" ? "Sincronizar historial" : "Vincular / Reconectar QR";
+        linkBtn.addEventListener("click", () => startWaPairing());
+        actions.appendChild(linkBtn);
+        hero.append(h1, p, actions);
         box.appendChild(hero);
         return;
       }
