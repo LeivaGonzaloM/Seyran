@@ -877,7 +877,6 @@
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill warn" id="ollamaBadge"><span class="status-dot"></span>Verificando Ollama…</span>
-          <button class="icon-btn" type="button" id="liveCallBtn" title="Iniciar llamada en vivo">📞 Llamada</button>
           <button class="icon-btn" type="button" id="zenBtn" title="Modo foco (solo chat)">Zen</button>
           <button class="icon-btn" type="button" id="themeBtn" title="Cambiar modo oscuro / claro">☀</button>
           <button class="icon-btn" type="button" id="toggleRightBtn" title="Ocultar/mostrar telemetría">◨</button>
@@ -900,7 +899,6 @@
             </label>
             <button class="icon-btn rec-btn" type="button" id="recordBtn" title="Grabar nota de voz">🎤</button>
             <button class="icon-btn" type="button" id="composerCallBtn" title="Llamada en vivo dentro del chat">📞</button>
-            <button class="icon-btn" type="button" id="webToggleBtn" title="Activar/desactivar búsqueda web en tiempo real" style="border-color:var(--gold); background:var(--gold-glow);">🌐</button>
             <textarea id="chatInput" placeholder="Habla con tu agente local… (Enter para enviar)"></textarea>
             <span class="muted" id="recTimer" style="display:none; font-size:11.5px; white-space:nowrap;">0:00</span>
             <button class="gold" type="submit">Enviar</button>
@@ -944,6 +942,11 @@
           </div>
           <div class="card">
             <h2>Conectores y Políticas de Datos</h2>
+            <p class="func-desc">Activa integraciones externas bajo demanda y controla si Seyran consulta internet en tiempo real antes de responder.</p>
+            <label class="toggle-row">
+              <span>Búsqueda en internet en tiempo real (ddgs, siempre activa por defecto)</span>
+              <input type="checkbox" id="liveWebToggle" checked />
+            </label>
             <div id="connectorsBox"></div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
               <span class="muted">Las credenciales nunca se ingresan por chat ni se guardan en Git.</span>
@@ -1386,13 +1389,20 @@
       document.getElementById("loginOverlay").classList.toggle("visible", visible);
     }
 
-    document.getElementById("webToggleBtn").addEventListener("click", () => {
-      USE_LIVE_WEB = !USE_LIVE_WEB;
-      const btn = document.getElementById("webToggleBtn");
-      btn.style.borderColor = USE_LIVE_WEB ? "var(--gold)" : "var(--border-soft)";
-      btn.style.background = USE_LIVE_WEB ? "var(--gold-glow)" : "transparent";
-      btn.title = USE_LIVE_WEB ? "Búsqueda web en tiempo real: ACTIVA" : "Búsqueda web en tiempo real: DESACTIVADA";
-    });
+    const liveWebToggle = document.getElementById("liveWebToggle");
+    try {
+      const savedWeb = localStorage.getItem("seyran_live_web");
+      USE_LIVE_WEB = savedWeb === null ? true : savedWeb === "true";
+    } catch (_) {
+      USE_LIVE_WEB = true;
+    }
+    if (liveWebToggle) {
+      liveWebToggle.checked = USE_LIVE_WEB;
+      liveWebToggle.addEventListener("change", () => {
+        USE_LIVE_WEB = liveWebToggle.checked;
+        try { localStorage.setItem("seyran_live_web", String(USE_LIVE_WEB)); } catch (_) {}
+      });
+    }
 
     async function loadOrchestraTeam() {
       try {
@@ -2017,7 +2027,7 @@
       attachPreview.style.display = "none";
     });
     document.getElementById("composerCallBtn").addEventListener("click", () => {
-      document.getElementById("liveCallBtn").click();
+      openLiveCall();
     });
 
     document.getElementById("chatForm").addEventListener("submit", async e => {
@@ -2374,7 +2384,7 @@
         try {
           const res = await api("/api/chat", {
             method: "POST",
-            body: JSON.stringify({ message: spoken, session_id: CURRENT_SESSION }),
+            body: JSON.stringify({ message: spoken, session_id: CURRENT_SESSION, use_web: USE_LIVE_WEB }),
           });
           const answer = res.ok ? res.content : (res.error || "No pude responder ahora.");
           callTranscript.textContent = `${(STATE && STATE.identity.agent_name) || "Seyran"}: "${answer}"`;
@@ -2391,7 +2401,7 @@
       try { callRec.start(); } catch (_) {}
     }
 
-    document.getElementById("liveCallBtn").addEventListener("click", () => {
+    function openLiveCall() {
       callActive = true;
       callMuted = false;
       document.getElementById("callMuteBtn").textContent = "Silenciar";
@@ -2405,7 +2415,7 @@
       callTranscript.textContent = "Habla naturalmente. Te escucharé y te responderé con voz.";
       callOverlay.classList.add("visible");
       startCallListening();
-    });
+    }
     document.getElementById("callHangupBtn").addEventListener("click", stopCall);
     document.getElementById("callMuteBtn").addEventListener("click", () => {
       callMuted = !callMuted;
