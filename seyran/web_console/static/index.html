@@ -3,206 +3,722 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Seyran — Consola Local</title>
+  <title>Seyran — Orquestador Local</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0f1419;
-      --panel: #161d26;
-      --border: #273240;
-      --text: #e6edf3;
-      --muted: #8b9bb0;
-      --accent: #3fb9a8;
-      --accent-soft: rgba(63, 185, 168, 0.14);
-      --warn: #e3b341;
-      --err: #f85149;
+      --obsidian: #070709;
+      --surface: #0e0e13;
+      --panel: #121218;
+      --panel-2: #17171f;
+      --gold: #d4af37;
+      --gold-bright: #f2d479;
+      --gold-dim: rgba(212, 175, 55, 0.22);
+      --gold-glow: rgba(212, 175, 55, 0.10);
+      --border: rgba(212, 175, 55, 0.18);
+      --border-soft: rgba(255, 255, 255, 0.06);
+      --text: #f3efe6;
+      --muted: #9a9484;
+      --ok: #5cd6a0;
+      --warn: #e5b84b;
+      --err: #e86b6b;
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
     body {
-      margin: 0;
-      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background:
+        radial-gradient(900px 500px at 50% -10%, rgba(212, 175, 55, 0.12), transparent 60%),
+        radial-gradient(700px 400px at 100% 100%, rgba(212, 175, 55, 0.06), transparent 55%),
+        var(--obsidian);
       color: var(--text);
+      overflow: hidden;
+    }
+    /* Subtle futuristic grid */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(212, 175, 55, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(212, 175, 55, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .app {
+      position: relative;
+      z-index: 1;
       display: grid;
-      grid-template-rows: auto 1fr;
+      grid-template-columns: 248px 1fr 296px;
       height: 100vh;
     }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 20px;
-      border-bottom: 1px solid var(--border);
-      background: var(--panel);
+    @media (max-width: 1120px) {
+      .app { grid-template-columns: 220px 1fr; }
+      .telemetry-rail { display: none; }
     }
-    header .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
-    .badge {
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; }
+      .nav-rail { display: none; }
+    }
+
+    /* Avatars */
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold);
+      background: linear-gradient(135deg, #1b1811, #0b0b0e);
+      color: var(--gold-bright);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 0 18px rgba(212, 175, 55, 0.22);
+    }
+    .avatar.lg { width: 64px; height: 64px; font-size: 22px; }
+    .avatar.xl { width: 88px; height: 88px; font-size: 30px; border-width: 2px; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Left navigation rail */
+    .nav-rail {
+      background: rgba(12, 12, 16, 0.88);
+      backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+    }
+    .brand-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 8px 16px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+    .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; margin-top: 2px; }
+    .nav-list { display: flex; flex-direction: column; gap: 5px; }
+    .nav-btn {
+      width: 100%;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: left;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.18s ease;
+    }
+    .nav-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
+    .nav-btn.active {
+      color: var(--gold-bright);
+      background: var(--gold-glow);
+      border-color: var(--border);
+      box-shadow: inset 2px 0 0 var(--gold);
+    }
+    .nav-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.7;
+    }
+    .rail-sessions {
+      margin-top: 6px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .section-label {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+    .session-pill {
+      background: transparent;
+      border: 1px solid var(--border-soft);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 10px;
       font-size: 12px;
-      padding: 3px 8px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .session-pill.active { border-color: var(--gold); color: var(--gold-bright); background: var(--gold-glow); }
+    .account-card {
+      border-top: 1px solid var(--border-soft);
+      padding-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .account-meta { min-width: 0; flex: 1; }
+    .account-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-role { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Center Stage */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: rgba(8, 8, 11, 0.55);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border-soft);
+      backdrop-filter: blur(12px);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-title { font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-bright); }
+    .pill {
+      font-size: 11px;
+      padding: 4px 10px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      color: var(--accent);
-      background: var(--accent-soft);
+      background: var(--gold-glow);
+      color: var(--gold-bright);
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    main {
-      display: grid;
-      grid-template-columns: 1fr 340px;
-      min-height: 0;
-    }
-    @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; overflow-y: auto; }
-    }
-    .chat-pane {
-      display: grid;
-      grid-template-rows: 1fr auto;
-      min-height: 0;
-      border-right: 1px solid var(--border);
-    }
+    .pill.ok { border-color: rgba(92, 214, 160, 0.35); background: rgba(92, 214, 160, 0.08); color: var(--ok); }
+    .pill.warn { border-color: rgba(229, 184, 75, 0.35); background: rgba(229, 184, 75, 0.08); color: var(--warn); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+    .view { display: none; flex: 1; min-height: 0; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* Chat View */
     .messages {
-      padding: 16px 20px;
+      flex: 1;
       overflow-y: auto;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .empty-hero {
+      margin: auto;
+      text-align: center;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 24px;
+    }
+    .empty-hero h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--gold-bright);
+    }
+    .empty-hero p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+    .quick-pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+    .quick-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .quick-pill:hover { border-color: var(--gold-bright); color: var(--gold-bright); background: var(--gold-glow); }
+
+    .msg-row { display: flex; gap: 12px; align-items: flex-start; max-width: 82%; }
+    .msg-row.user { align-self: flex-end; flex-direction: row-reverse; }
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border-soft);
+      background: var(--panel);
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+    .msg-row.user .bubble {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.16), rgba(212, 175, 55, 0.06));
+      border-color: var(--border);
+    }
+    .msg-row.error .bubble { border-color: rgba(229, 184, 75, 0.45); color: var(--warn); }
+    .msg-meta { font-size: 10.5px; color: var(--muted); margin-bottom: 5px; letter-spacing: 0.05em; text-transform: uppercase; }
+
+    .composer-wrap { padding: 14px 24px 20px; border-top: 1px solid var(--border-soft); }
+    form.composer {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 10px 8px 16px;
+      box-shadow: 0 0 28px rgba(0, 0, 0, 0.45);
+    }
+    form.composer:focus-within { border-color: var(--gold-bright); box-shadow: 0 0 24px rgba(212, 175, 55, 0.18); }
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+      resize: none;
+      height: 28px;
+      max-height: 120px;
+      outline: none;
+      padding: 4px 0;
+    }
+
+    /* Buttons & Inputs */
+    button.gold {
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: #090806;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-weight: 700;
+      font-size: 12.5px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+    button.gold:hover { filter: brightness(1.08); }
+    button.ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    button.ghost:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+    button.danger {
+      background: transparent;
+      color: var(--err);
+      border: 1px solid rgba(232, 107, 107, 0.35);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      background: #0a0a0e;
+      color: var(--text);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--gold); }
+
+    /* Content panels */
+    .scroll-pane { flex: 1; overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card {
+      background: rgba(18, 18, 24, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-    .msg {
-      max-width: 82%;
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      white-space: pre-wrap;
-      line-height: 1.45;
-      font-size: 14px;
+    .card h2 {
+      margin: 0;
+      font-size: 12.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
     }
-    .msg.user { align-self: flex-end; background: var(--accent-soft); border-color: #2f7d73; }
-    .msg.error { border-color: var(--warn); color: var(--warn); }
-    .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    form.composer {
+    .field { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+    .toggle-row {
       display: flex;
-      gap: 8px;
-      padding: 12px 16px;
-      border-top: 1px solid var(--border);
-      background: var(--panel);
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 13px;
     }
-    textarea, input, select {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font: inherit;
-      font-size: 14px;
+    .toggle-row:last-child { border-bottom: none; }
+    .list-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0b0b0f;
+      border: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
     }
-    textarea { flex: 1; resize: none; height: 48px; }
-    button {
-      background: var(--accent);
-      color: #06211d;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.secondary {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    aside {
-      padding: 14px;
+    .muted { color: var(--muted); font-size: 12px; }
+    .avatar-editor { display: flex; align-items: center; gap: 16px; }
+    .avatar-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+    /* Right Telemetry Rail */
+    .telemetry-rail {
+      background: rgba(12, 12, 16, 0.88);
+      backdrop-filter: blur(18px);
+      border-left: 1px solid var(--border);
+      padding: 18px 16px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-    section.card {
+    .metric-card {
       background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
-    section.card h2 { margin: 0 0 8px 0; font-size: 14px; color: var(--accent); }
-    .kv { font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
-    .kv strong { color: var(--text); font-weight: 600; }
-    .field { display: grid; gap: 4px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-    .toggle { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin: 5px 0; }
-    .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .metric-label { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .metric-val { font-size: 15px; font-weight: 600; color: var(--gold-bright); }
+    .bar { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-bright)); }
+    .audit-item { font-size: 11.5px; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--border-soft); }
+    .audit-item strong { color: var(--text); font-weight: 500; }
+
+    /* Optional Login Overlay */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at 50% 35%, rgba(212, 175, 55, 0.14), rgba(5, 5, 7, 0.96) 55%);
+      backdrop-filter: blur(22px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-overlay.visible { display: flex; }
+    .login-box {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(14, 14, 19, 0.95);
+      border: 1px solid var(--gold);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: 0 0 60px rgba(212, 175, 55, 0.18);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .login-box h1 { margin: 0; font-size: 20px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-bright); }
+    .login-form { width: 100%; display: grid; gap: 12px; }
+    .login-error { color: var(--err); font-size: 12px; min-height: 16px; text-align: center; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span id="agentTitle">Seyran</span>
-      <span class="badge">Solo localhost (127.0.0.1)</span>
-    </div>
-    <div style="display:flex; gap:8px; align-items:center;">
-      <span id="ollamaBadge" class="badge">Comprobando Ollama…</span>
-      <button class="secondary" type="button" id="clearBtn">Limpiar chat</button>
-    </div>
-  </header>
-  <main>
-    <div class="chat-pane">
-      <div class="messages" id="messages"></div>
-      <form class="composer" id="chatForm">
-        <textarea id="chatInput" placeholder="Escribe un mensaje para tu agente local…"></textarea>
-        <button type="submit">Enviar</button>
+  <!-- Optional Profile Login Gate -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <div class="avatar xl" id="loginAvatar">S</div>
+      <h1 id="loginAgentTitle">Seyran</h1>
+      <div class="muted" style="text-align:center;">Perfil local protegido · Solo localhost</div>
+      <form class="login-form" id="loginForm">
+        <div class="field"><label>Usuario</label><input type="text" id="loginUser" required autocomplete="username" /></div>
+        <div class="field"><label>Contraseña</label><input type="password" id="loginPass" required autocomplete="current-password" /></div>
+        <button class="gold" type="submit">Acceder a la consola</button>
+        <div class="login-error" id="loginError"></div>
       </form>
     </div>
-    <aside>
-      <section class="card">
-        <h2>Estado y Hardware</h2>
-        <div class="kv" id="statusBox">Cargando…</div>
-        <div style="display:flex; gap:8px; margin-top:8px;">
-          <button class="secondary" type="button" id="tuneDryBtn">Vista previa tune</button>
-          <button type="button" id="tuneApplyBtn">Aplicar tune</button>
+  </div>
+
+  <div class="app">
+    <!-- Left Navigation Rail -->
+    <aside class="nav-rail">
+      <div class="brand-card">
+        <div class="avatar" id="railAgentAvatar">S</div>
+        <div>
+          <div class="brand-title" id="railAgentName">Seyran</div>
+          <div class="brand-sub">Orquestador Local</div>
         </div>
-        <div class="note" id="tuneNote"></div>
-      </section>
+      </div>
 
-      <section class="card">
-        <h2>Identidad y Maestro</h2>
-        <form id="identityForm">
-          <div class="field"><label>Nombre del agente</label><input id="idAgentName" required /></div>
-          <div class="field"><label>Idioma</label><input id="idLanguage" value="es" required /></div>
-          <div class="field"><label>Nombre del Maestro</label><input id="idMasterName" /></div>
-          <div class="field"><label>Tratamiento</label><input id="idAddress" /></div>
-          <div class="field"><label>Rol / Profesión</label><input id="idRole" /></div>
-          <div class="field"><label>Proyectos (comas)</label><input id="idProjects" /></div>
-          <div class="field"><label>Preferencias</label><input id="idPrefs" /></div>
-          <button type="submit">Guardar identidad</button>
-          <div class="note" id="idNote"></div>
-        </form>
-      </section>
+      <nav class="nav-list">
+        <button class="nav-btn active" data-view="chat"><span class="nav-dot"></span>Conversar</button>
+        <button class="nav-btn" data-view="orchestrator"><span class="nav-dot"></span>Orquestador</button>
+        <button class="nav-btn" data-view="memory"><span class="nav-dot"></span>Memoria</button>
+        <button class="nav-btn" data-view="skills"><span class="nav-dot"></span>Skills</button>
+        <button class="nav-btn" data-view="voice"><span class="nav-dot"></span>Voz</button>
+        <button class="nav-btn" data-view="profile"><span class="nav-dot"></span>Perfil y Acceso</button>
+      </nav>
 
-      <section class="card">
-        <h2>Voz Local (STT / TTS)</h2>
-        <div class="field"><label>Backend TTS</label>
-          <select id="voiceBackend">
-            <option value="kokoro">kokoro (OpenJarvis)</option>
-            <option value="macos-say">macos-say (fallback)</option>
-            <option value="espeak-ng">espeak-ng (fallback)</option>
-          </select>
+      <div class="rail-sessions">
+        <div class="section-label">Sesiones</div>
+        <div id="sessionList" style="display:flex; flex-direction:column; gap:5px;"></div>
+        <button class="ghost" type="button" id="newSessionBtn" style="margin-top:4px; font-size:11.5px;">+ Nueva sesión</button>
+      </div>
+
+      <div class="account-card">
+        <div class="avatar" id="railUserAvatar">M</div>
+        <div class="account-meta">
+          <div class="account-name" id="railUserName">Maestro</div>
+          <div class="account-role" id="railUserRole">Perfil local</div>
         </div>
-        <div class="field"><label>Voz (voice_id)</label><input id="voiceId" placeholder="ef_dora" /></div>
-        <div class="field"><label>Modelo STT (faster-whisper)</label><input id="sttModel" value="small" /></div>
-        <button type="button" id="saveVoiceBtn">Guardar voz</button>
-        <div class="note" id="voiceNote"></div>
-      </section>
-
-      <section class="card">
-        <h2>Conectores (bajo demanda)</h2>
-        <div id="connectorsBox"></div>
-        <div class="note">Las credenciales nunca se ingresan por chat ni se guardan en el repositorio.</div>
-        <button type="button" id="saveConnectorsBtn" style="margin-top:8px;">Guardar conectores</button>
-        <div class="note" id="connNote"></div>
-      </section>
+      </div>
     </aside>
-  </main>
+
+    <!-- Center Stage -->
+    <main class="stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title" id="viewTitle">Conversar</span>
+          <span class="pill" id="loopbackPill"><span class="status-dot"></span>127.0.0.1</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="pill warn" id="ollamaBadge"><span class="status-dot"></span>Verificando Ollama…</span>
+          <button class="ghost" type="button" id="logoutBtn" style="display:none;">Cerrar sesión</button>
+          <button class="ghost" type="button" id="clearChatBtn">Limpiar</button>
+        </div>
+      </header>
+
+      <!-- CHAT VIEW -->
+      <section class="view active" id="view-chat">
+        <div class="messages" id="messages"></div>
+        <div class="composer-wrap">
+          <form class="composer" id="chatForm">
+            <textarea id="chatInput" placeholder="Habla con tu agente local… (Enter para enviar)"></textarea>
+            <button class="gold" type="submit">Enviar</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ORCHESTRATOR VIEW -->
+      <section class="view" id="view-orchestrator">
+        <div class="scroll-pane">
+          <div class="grid-2">
+            <div class="card">
+              <h2>Auto-optimización de Hardware</h2>
+              <div class="muted" id="orchHwSummary">Cargando telemetría…</div>
+              <div style="display:flex; gap:8px;">
+                <button class="ghost" type="button" id="tuneDryBtn">Vista previa tune</button>
+                <button class="gold" type="button" id="tuneApplyBtn">Aplicar tune</button>
+              </div>
+              <div class="muted" id="tuneNote"></div>
+            </div>
+            <div class="card">
+              <h2>Proveedores Externos (bajo demanda)</h2>
+              <div id="providersList" style="display:grid; gap:6px;"></div>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Conectores y Políticas de Datos</h2>
+            <div id="connectorsBox"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <span class="muted">Las credenciales nunca se ingresan por chat ni se guardan en Git.</span>
+              <button class="gold" type="button" id="saveConnectorsBtn">Guardar conectores</button>
+            </div>
+            <div class="muted" id="connNote"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MEMORY VIEW -->
+      <section class="view" id="view-memory">
+        <div class="scroll-pane">
+          <div class="card">
+            <h2>Agregar recuerdo local</h2>
+            <form id="memoryForm" style="display:flex; gap:8px;">
+              <input type="text" id="memInput" placeholder="Ej. Prefiero respuestas concisas en español" required />
+              <input type="text" id="memTags" placeholder="tags (comas)" style="max-width:180px;" />
+              <button class="gold" type="submit">Guardar</button>
+            </form>
+          </div>
+          <div class="card">
+            <h2>Memoria persistente (<span id="memBackend">openjarvis-native</span>)</h2>
+            <div id="memoryList" style="display:grid; gap:8px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SKILLS VIEW -->
+      <section class="view" id="view-skills">
+        <div class="scroll-pane">
+          <div class="card">
+            <h2>Perfiles y lockfile (skills/skills.lock)</h2>
+            <div class="muted" id="skillsSummary">Solo perfil core activo por defecto.</div>
+            <div id="skillsList" style="display:grid; gap:8px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VOICE VIEW -->
+      <section class="view" id="view-voice">
+        <div class="scroll-pane">
+          <div class="card" style="max-width:560px;">
+            <h2>Configuración de Voz Local (STT / TTS)</h2>
+            <div class="field"><label>Backend TTS</label>
+              <select id="voiceBackend">
+                <option value="kokoro">kokoro (OpenJarvis)</option>
+                <option value="macos-say">macos-say (fallback)</option>
+                <option value="espeak-ng">espeak-ng (fallback)</option>
+              </select>
+            </div>
+            <div class="field"><label>Voz (voice_id)</label><input type="text" id="voiceId" placeholder="ef_dora" /></div>
+            <div class="field"><label>Modelo STT (faster-whisper)</label><input type="text" id="sttModel" value="small" /></div>
+            <div><button class="gold" type="button" id="saveVoiceBtn">Guardar voz</button></div>
+            <div class="muted" id="voiceNote"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROFILE & OPTIONAL LOGIN VIEW -->
+      <section class="view" id="view-profile">
+        <div class="scroll-pane">
+          <div class="grid-2">
+            <div class="card">
+              <h2>Foto del Agente</h2>
+              <div class="avatar-editor">
+                <div class="avatar lg" id="editAgentAvatar">S</div>
+                <div>
+                  <div class="muted">PNG, JPG, WEBP o GIF (máx. 5 MB). Guardada fuera del repo.</div>
+                  <div class="avatar-actions">
+                    <label class="ghost" style="cursor:pointer;">Subir foto<input type="file" id="agentAvatarInput" accept="image/*" hidden /></label>
+                    <button class="danger" type="button" id="delAgentAvatarBtn">Quitar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Foto de tu Cuenta (Maestro)</h2>
+              <div class="avatar-editor">
+                <div class="avatar lg" id="editUserAvatar">M</div>
+                <div>
+                  <div class="muted">Tu avatar personal para la consola y mensajes.</div>
+                  <div class="avatar-actions">
+                    <label class="ghost" style="cursor:pointer;">Subir foto<input type="file" id="userAvatarInput" accept="image/*" hidden /></label>
+                    <button class="danger" type="button" id="delUserAvatarBtn">Quitar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h2>Identidad del Agente y Maestro</h2>
+              <form id="identityForm" style="display:grid; gap:10px;">
+                <div class="field"><label>Nombre del agente</label><input type="text" id="idAgentName" required /></div>
+                <div class="field"><label>Idioma</label><input type="text" id="idLanguage" value="es" required /></div>
+                <div class="field"><label>Nombre del Maestro</label><input type="text" id="idMasterName" /></div>
+                <div class="field"><label>Tratamiento</label><input type="text" id="idAddress" /></div>
+                <div class="field"><label>Rol / Profesión</label><input type="text" id="idRole" /></div>
+                <div class="field"><label>Proyectos (separados por comas)</label><input type="text" id="idProjects" /></div>
+                <div class="field"><label>Preferencias</label><input type="text" id="idPrefs" /></div>
+                <div><button class="gold" type="submit">Guardar identidad</button></div>
+                <div class="muted" id="idNote"></div>
+              </form>
+            </div>
+
+            <div class="card">
+              <h2>Login Opcional de Perfil</h2>
+              <div class="muted" id="authStatusText">Estado: desactivado (acceso directo local).</div>
+              <form id="authConfigForm" style="display:grid; gap:10px;">
+                <div class="field"><label>Usuario</label><input type="text" id="authUser" placeholder="tu_usuario" /></div>
+                <div class="field"><label>Contraseña (mín. 4 caracteres)</label><input type="password" id="authPass" placeholder="••••••••" /></div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="gold" type="submit">Activar / Actualizar login</button>
+                  <button class="danger" type="button" id="disableAuthBtn">Desactivar login</button>
+                </div>
+                <div class="muted" id="authNote"></div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Telemetry Rail -->
+    <aside class="telemetry-rail">
+      <div class="section-label">Telemetría Local</div>
+      <div class="metric-card">
+        <div class="metric-label">Memoria RAM / Unificada</div>
+        <div class="metric-val" id="metricRam">—</div>
+        <div class="bar"><span id="metricRamBar" style="width:0%"></span></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Disco Disponible</div>
+        <div class="metric-val" id="metricDisk">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Perfil / Modelo Local</div>
+        <div class="metric-val" id="metricModel" style="font-size:12.5px;">—</div>
+        <div class="muted" id="metricCtx">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">OpenJarvis Núcleo</div>
+        <div class="metric-val" id="metricOJ" style="font-size:12.5px;">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">WhatsApp / Memoria</div>
+        <div class="muted" id="metricExtra">—</div>
+      </div>
+      <div class="section-label" style="margin-top:6px;">Auditoría Reciente</div>
+      <div id="auditFeed" class="muted">Sin eventos recientes.</div>
+    </aside>
+  </div>
 
   <script>
     const TOKEN = "__SEYRAN_SESSION_TOKEN__";
-    const SESSION_ID = "default";
+    let CURRENT_SESSION = "default";
+    let STATE = null;
+    let AVATAR_VER = Date.now();
+
+    const VIEW_TITLES = {
+      chat: "Conversar",
+      orchestrator: "Orquestador",
+      memory: "Memoria",
+      skills: "Skills",
+      voice: "Voz Local",
+      profile: "Perfil y Acceso",
+    };
+
     const CONNECTOR_LABELS = [
       ["opencode_enabled", "OpenCode"],
       ["openrouter_enabled", "OpenRouter"],
@@ -215,8 +731,14 @@
 
     async function api(path, options = {}) {
       const headers = Object.assign({ "X-Seyran-Token": TOKEN }, options.headers || {});
-      if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+      if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
       const resp = await fetch(path, Object.assign({}, options, { headers }));
+      if (resp.status === 401) {
+        showLogin(true);
+        throw new Error("Inicia sesión para continuar.");
+      }
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({ detail: resp.statusText }));
         throw new Error(err.detail || "Error de red");
@@ -224,90 +746,336 @@
       return resp.json();
     }
 
+    function setAvatarElement(el, role, hasAvatar, fallbackLetter) {
+      el.replaceChildren();
+      if (hasAvatar) {
+        const img = document.createElement("img");
+        img.src = `/api/avatar/${role}?v=${AVATAR_VER}`;
+        img.alt = role;
+        el.appendChild(img);
+      } else {
+        el.textContent = (fallbackLetter || (role === "agent" ? "S" : "M")).slice(0, 1).toUpperCase();
+      }
+    }
+
+    function showLogin(visible) {
+      document.getElementById("loginOverlay").classList.toggle("visible", visible);
+    }
+
+    function switchView(name) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${name}`));
+      document.getElementById("viewTitle").textContent = VIEW_TITLES[name] || name;
+      if (name === "memory") loadMemory().catch(() => {});
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
     function appendBubble(role, content, meta = "", isError = false) {
       const box = document.getElementById("messages");
-      const el = document.createElement("div");
-      el.className = "msg " + (role === "user" ? "user" : "assistant") + (isError ? " error" : "");
+      const hero = box.querySelector(".empty-hero");
+      if (hero) hero.remove();
+
+      const row = document.createElement("div");
+      row.className = "msg-row " + (role === "user" ? "user" : "assistant") + (isError ? " error" : "");
+
+      const av = document.createElement("div");
+      av.className = "avatar";
+      const hasAv = STATE ? (role === "user" ? STATE.avatars.user : STATE.avatars.agent) : false;
+      const letter = role === "user"
+        ? ((STATE && STATE.identity.master.preferred_name) || "M")
+        : ((STATE && STATE.identity.agent_name) || "S");
+      setAvatarElement(av, role === "user" ? "user" : "agent", hasAv, letter);
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
       if (meta) {
         const m = document.createElement("div");
-        m.className = "meta";
+        m.className = "msg-meta";
         m.textContent = meta;
-        el.appendChild(m);
+        bubble.appendChild(m);
       }
       const body = document.createElement("div");
       body.textContent = content;
-      el.appendChild(body);
-      box.appendChild(el);
+      bubble.appendChild(body);
+
+      row.appendChild(av);
+      row.appendChild(bubble);
+      box.appendChild(row);
       box.scrollTop = box.scrollHeight;
     }
 
-    async function loadStatus() {
+    function renderEmptyHero() {
+      const box = document.getElementById("messages");
+      const hero = document.createElement("div");
+      hero.className = "empty-hero";
+      const av = document.createElement("div");
+      av.className = "avatar xl";
+      setAvatarElement(av, "agent", STATE && STATE.avatars.agent, STATE ? STATE.identity.agent_name : "S");
+      const h1 = document.createElement("h1");
+      h1.textContent = STATE ? STATE.identity.agent_name : "Seyran";
+      const p = document.createElement("p");
+      const master = STATE && STATE.identity.master.preferred_name ? `, ${STATE.identity.master.preferred_name}` : "";
+      p.textContent = `Bienvenido${master}. Tu orquestador local-first está listo para trabajar en privado.`;
+      const pills = document.createElement("div");
+      pills.className = "quick-pills";
+      ["Resume el estado del sistema", "¿Qué modelo local me recomiendas?", "Planifica mi próximo sprint"].forEach(text => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quick-pill";
+        btn.textContent = text;
+        btn.addEventListener("click", () => {
+          document.getElementById("chatInput").value = text;
+          document.getElementById("chatInput").focus();
+        });
+        pills.appendChild(btn);
+      });
+      hero.append(av, h1, p, pills);
+      box.appendChild(hero);
+    }
+
+    async function refreshStatus() {
       const data = await api("/api/status");
-      document.getElementById("agentTitle").textContent = data.identity.agent_name;
+      STATE = data;
+
+      const aName = data.identity.agent_name || "Seyran";
+      const uName = data.identity.master.preferred_name || "Maestro";
+      document.getElementById("railAgentName").textContent = aName;
+      document.getElementById("railUserName").textContent = uName;
+      document.getElementById("railUserRole").textContent = data.identity.master.role || "Perfil local";
+      document.title = `${aName} — Orquestador Local`;
+
+      setAvatarElement(document.getElementById("railAgentAvatar"), "agent", data.avatars.agent, aName);
+      setAvatarElement(document.getElementById("editAgentAvatar"), "agent", data.avatars.agent, aName);
+      setAvatarElement(document.getElementById("railUserAvatar"), "user", data.avatars.user, uName);
+      setAvatarElement(document.getElementById("editUserAvatar"), "user", data.avatars.user, uName);
+
       const badge = document.getElementById("ollamaBadge");
-      badge.textContent = data.ollama.reachable
-        ? `Ollama activo (${data.ollama.models.length} modelos)`
-        : "Ollama sin conexión";
+      badge.className = "pill " + (data.ollama.reachable ? "ok" : "warn");
+      badge.replaceChildren();
+      const dot = document.createElement("span");
+      dot.className = "status-dot";
+      badge.appendChild(dot);
+      badge.appendChild(document.createTextNode(
+        data.ollama.reachable ? `Ollama (${data.ollama.models.length} modelos)` : "Ollama offline"
+      ));
 
-      const s = document.getElementById("statusBox");
-      s.replaceChildren();
-      const rows = [
-        ["Versión", data.version],
-        ["SO", `${data.hardware.os} (${data.hardware.machine})`],
-        ["CPU", `${data.hardware.cpu} (${data.hardware.cores} núcleos)`],
-        ["RAM", `${data.hardware.ram_total_gb} GB (${data.hardware.ram_available_gb} GB disp.)`],
-        ["Disco libre", `${data.hardware.disk_free_gb} GB`],
-        ["Perfil", `${data.runtime.hardware_profile} | ${data.runtime.model}`],
-        ["OpenJarvis", data.openjarvis.installed ? `${data.openjarvis.version} (${data.openjarvis.modules_loaded} mód.)` : "No instalado"],
-      ];
-      for (const [k, v] of rows) {
-        const line = document.createElement("div");
-        const strong = document.createElement("strong");
-        strong.textContent = `${k}: `;
-        line.appendChild(strong);
-        line.appendChild(document.createTextNode(String(v)));
-        s.appendChild(line);
-      }
+      // Telemetry
+      const usedRam = Math.max(0, data.hardware.ram_total_gb - data.hardware.ram_available_gb);
+      const ramPct = Math.min(100, Math.round((usedRam / (data.hardware.ram_total_gb || 1)) * 100));
+      document.getElementById("metricRam").textContent = `${data.hardware.ram_available_gb} / ${data.hardware.ram_total_gb} GB libres`;
+      document.getElementById("metricRamBar").style.width = `${ramPct}%`;
+      document.getElementById("metricDisk").textContent = `${data.hardware.disk_free_gb} GB libres`;
+      document.getElementById("metricModel").textContent = `${data.runtime.hardware_profile} · ${data.runtime.model}`;
+      document.getElementById("metricCtx").textContent = `ctx=${data.runtime.context_length} · concurrencia=${data.runtime.max_concurrency}`;
+      document.getElementById("metricOJ").textContent = data.openjarvis.installed
+        ? `${data.openjarvis.version} (${data.openjarvis.modules_loaded} mód.)`
+        : "No instalado";
+      document.getElementById("metricExtra").textContent =
+        `WA: ${data.whatsapp.enabled ? "activo" : "inactivo"} · Mem: ${data.memory.native_count} (${data.memory.active_backend})`;
 
-      document.getElementById("idAgentName").value = data.identity.agent_name || "Seyran";
-      document.getElementById("idLanguage").value = data.identity.language || "es";
-      document.getElementById("idMasterName").value = data.identity.master.preferred_name || "";
-      document.getElementById("idAddress").value = data.identity.master.form_of_address || "";
-      document.getElementById("idRole").value = data.identity.master.role || "";
-      document.getElementById("idProjects").value = (data.identity.master.projects || []).join(", ");
-      document.getElementById("idPrefs").value = data.identity.master.preferences || "";
+      // Orchestrator
+      document.getElementById("orchHwSummary").textContent =
+        `${data.hardware.os} (${data.hardware.machine}) · ${data.hardware.cpu} (${data.hardware.cores}C) · ${data.hardware.gpu}`;
 
-      document.getElementById("voiceBackend").value = data.identity.voice_backend || "kokoro";
-      document.getElementById("voiceId").value = data.identity.voice_id || "";
-      document.getElementById("sttModel").value = data.identity.stt_model || "small";
+      const pList = document.getElementById("providersList");
+      pList.replaceChildren();
+      data.providers.forEach(p => {
+        const row = document.createElement("div");
+        row.className = "list-item";
+        const left = document.createElement("span");
+        left.textContent = `${p.name} (${p.kind})`;
+        const right = document.createElement("span");
+        right.className = "muted";
+        right.style.color = p.available ? "var(--ok)" : "var(--muted)";
+        right.textContent = p.available ? "Disponible" : p.detail;
+        row.append(left, right);
+        pList.appendChild(row);
+      });
 
       const cBox = document.getElementById("connectorsBox");
       cBox.replaceChildren();
-      for (const [key, label] of CONNECTOR_LABELS) {
+      CONNECTOR_LABELS.forEach(([key, label]) => {
         const row = document.createElement("label");
-        row.className = "toggle";
+        row.className = "toggle-row";
         const span = document.createElement("span");
         span.textContent = label;
         const cb = document.createElement("input");
         cb.type = "checkbox";
         cb.id = `conn_${key}`;
         cb.checked = Boolean(data.connectors[key]);
-        row.appendChild(span);
-        row.appendChild(cb);
+        row.append(span, cb);
         cBox.appendChild(row);
+      });
+
+      // Skills
+      document.getElementById("skillsSummary").textContent =
+        `Perfiles activos: ${data.skills.active_profiles.join(", ") || "ninguno"} · ${data.skills.lock_count} colecciones en lockfile.`;
+      const sList = document.getElementById("skillsList");
+      sList.replaceChildren();
+      data.skills.entries.forEach(e => {
+        const item = document.createElement("div");
+        item.className = "list-item";
+        const left = document.createElement("div");
+        left.innerHTML = "";
+        const title = document.createElement("div");
+        title.textContent = `${e.id} (${e.profile})`;
+        const sub = document.createElement("div");
+        sub.className = "muted";
+        sub.textContent = `${e.license} · pin ${e.commit} · ${e.status}`;
+        left.append(title, sub);
+        const badgeEl = document.createElement("span");
+        badgeEl.className = "pill " + (e.active ? "ok" : "");
+        badgeEl.textContent = e.active ? "Activo" : "Inactivo";
+        item.append(left, badgeEl);
+        sList.appendChild(item);
+      });
+
+      // Audit
+      const aFeed = document.getElementById("auditFeed");
+      aFeed.replaceChildren();
+      if (!data.audit_recent || !data.audit_recent.length) {
+        aFeed.textContent = "Sin eventos recientes.";
+      } else {
+        data.audit_recent.slice().reverse().forEach(ev => {
+          const el = document.createElement("div");
+          el.className = "audit-item";
+          const strong = document.createElement("strong");
+          strong.textContent = ev.event_type;
+          el.append(strong, document.createTextNode(` · ${String(ev.timestamp || "").slice(11, 19)}`));
+          aFeed.appendChild(el);
+        });
       }
+
+      // Identity & voice form
+      document.getElementById("idAgentName").value = aName;
+      document.getElementById("idLanguage").value = data.identity.language || "es";
+      document.getElementById("idMasterName").value = data.identity.master.preferred_name || "";
+      document.getElementById("idAddress").value = data.identity.master.form_of_address || "";
+      document.getElementById("idRole").value = data.identity.master.role || "";
+      document.getElementById("idProjects").value = (data.identity.master.projects || []).join(", ");
+      document.getElementById("idPrefs").value = data.identity.master.preferences || "";
+      document.getElementById("voiceBackend").value = data.identity.voice_backend || "kokoro";
+      document.getElementById("voiceId").value = data.identity.voice_id || "";
+      document.getElementById("sttModel").value = data.identity.stt_model || "small";
+
+      // Auth status
+      document.getElementById("authStatusText").textContent = data.auth.login_enabled
+        ? `Estado: activo para usuario "${data.auth.username}".`
+        : "Estado: desactivado (acceso directo en localhost).";
+      document.getElementById("authUser").value = data.auth.username || "";
+      document.getElementById("logoutBtn").style.display = data.auth.login_enabled ? "inline-flex" : "none";
     }
 
     async function loadHistory() {
       const box = document.getElementById("messages");
       box.replaceChildren();
-      const data = await api(`/api/history?session_id=${encodeURIComponent(SESSION_ID)}`);
-      for (const msg of data.messages) {
-        appendBubble(msg.role, msg.content, msg.model ? `${msg.role} · ${msg.model}` : msg.role);
+      const data = await api(`/api/history?session_id=${encodeURIComponent(CURRENT_SESSION)}`);
+      const sList = document.getElementById("sessionList");
+      sList.replaceChildren();
+      const allSessions = Array.from(new Set(["default", CURRENT_SESSION, ...(data.sessions || [])]));
+      allSessions.forEach(sid => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "session-pill" + (sid === CURRENT_SESSION ? " active" : "");
+        b.textContent = sid;
+        b.addEventListener("click", () => { CURRENT_SESSION = sid; loadHistory(); });
+        sList.appendChild(b);
+      });
+
+      if (!data.messages.length) {
+        renderEmptyHero();
+        return;
       }
+      data.messages.forEach(m => {
+        appendBubble(m.role, m.content, m.model ? `${m.role} · ${m.model}` : m.role);
+      });
     }
 
-    document.getElementById("chatForm").addEventListener("submit", async (e) => {
+    async function loadMemory() {
+      const data = await api("/api/memory");
+      document.getElementById("memBackend").textContent = data.backend;
+      const list = document.getElementById("memoryList");
+      list.replaceChildren();
+      if (!data.items.length) {
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = "Aún no hay recuerdos guardados.";
+        list.appendChild(empty);
+        return;
+      }
+      data.items.slice().reverse().forEach(item => {
+        const row = document.createElement("div");
+        row.className = "list-item";
+        const body = document.createElement("div");
+        const txt = document.createElement("div");
+        txt.textContent = item.content;
+        const sub = document.createElement("div");
+        sub.className = "muted";
+        sub.textContent = (item.tags && item.tags.length) ? `#${item.tags.join(" #")}` : item.item_id;
+        body.append(txt, sub);
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "danger";
+        del.textContent = "Borrar";
+        del.addEventListener("click", async () => {
+          await api(`/api/memory/${encodeURIComponent(item.item_id)}`, { method: "DELETE" });
+          await loadMemory();
+          await refreshStatus();
+        });
+        row.append(body, del);
+        list.appendChild(row);
+      });
+    }
+
+    async function boot() {
+      const auth = await api("/api/auth/status");
+      document.getElementById("loginAgentTitle").textContent = auth.agent_name || "Seyran";
+      setAvatarElement(document.getElementById("loginAvatar"), "agent", auth.has_agent_avatar, auth.agent_name || "S");
+      if (auth.login_enabled && !auth.authenticated) {
+        showLogin(true);
+        return;
+      }
+      showLogin(false);
+      await refreshStatus();
+      await loadHistory();
+    }
+
+    // Event bindings
+    document.getElementById("loginForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      document.getElementById("loginError").textContent = "";
+      try {
+        await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            username: document.getElementById("loginUser").value,
+            password: document.getElementById("loginPass").value,
+          }),
+        });
+        showLogin(false);
+        await refreshStatus();
+        await loadHistory();
+      } catch (err) {
+        document.getElementById("loginError").textContent = err.message;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await api("/api/auth/logout", { method: "POST" });
+      showLogin(true);
+    });
+
+    document.getElementById("chatInput").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById("chatForm").requestSubmit();
+      }
+    });
+
+    document.getElementById("chatForm").addEventListener("submit", async e => {
       e.preventDefault();
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
@@ -317,69 +1085,144 @@
       try {
         const res = await api("/api/chat", {
           method: "POST",
-          body: JSON.stringify({ message: text, session_id: SESSION_ID }),
+          body: JSON.stringify({ message: text, session_id: CURRENT_SESSION }),
         });
-        if (res.ok) {
-          appendBubble("assistant", res.content, res.model);
-        } else {
-          appendBubble("assistant", res.error || "Error al consultar modelo local.", "Aviso", true);
-        }
+        if (res.ok) appendBubble("assistant", res.content, res.model);
+        else appendBubble("assistant", res.error || "Error al consultar modelo local.", "Aviso", true);
       } catch (err) {
         appendBubble("assistant", err.message, "Error", true);
       }
     });
 
-    document.getElementById("clearBtn").addEventListener("click", async () => {
-      await api(`/api/history/${encodeURIComponent(SESSION_ID)}`, { method: "DELETE" });
+    document.getElementById("clearChatBtn").addEventListener("click", async () => {
+      await api(`/api/history/${encodeURIComponent(CURRENT_SESSION)}`, { method: "DELETE" });
       await loadHistory();
     });
 
-    document.getElementById("identityForm").addEventListener("submit", async (e) => {
+    document.getElementById("newSessionBtn").addEventListener("click", () => {
+      const name = prompt("Nombre de nueva sesión (letras, números, - o _):");
+      if (!name) return;
+      CURRENT_SESSION = name.trim().replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 32) || "default";
+      loadHistory();
+    });
+
+    document.getElementById("memoryForm").addEventListener("submit", async e => {
       e.preventDefault();
-      const payload = {
-        agent_name: document.getElementById("idAgentName").value,
-        language: document.getElementById("idLanguage").value,
-        master_name: document.getElementById("idMasterName").value,
-        form_of_address: document.getElementById("idAddress").value,
-        master_role: document.getElementById("idRole").value,
-        master_projects: document.getElementById("idProjects").value.split(",").map(s => s.trim()).filter(Boolean),
-        master_preferences: document.getElementById("idPrefs").value,
-      };
-      await api("/api/config/identity", { method: "POST", body: JSON.stringify(payload) });
-      document.getElementById("idNote").textContent = "Identidad guardada fuera del repo.";
-      await loadStatus();
+      const content = document.getElementById("memInput").value.trim();
+      const tags = document.getElementById("memTags").value.split(",").map(s => s.trim()).filter(Boolean);
+      if (!content) return;
+      await api("/api/memory", { method: "POST", body: JSON.stringify({ content, tags }) });
+      document.getElementById("memInput").value = "";
+      document.getElementById("memTags").value = "";
+      await loadMemory();
+      await refreshStatus();
+    });
+
+    document.getElementById("identityForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      await api("/api/config/identity", {
+        method: "POST",
+        body: JSON.stringify({
+          agent_name: document.getElementById("idAgentName").value,
+          language: document.getElementById("idLanguage").value,
+          master_name: document.getElementById("idMasterName").value,
+          form_of_address: document.getElementById("idAddress").value,
+          master_role: document.getElementById("idRole").value,
+          master_projects: document.getElementById("idProjects").value.split(",").map(s => s.trim()).filter(Boolean),
+          master_preferences: document.getElementById("idPrefs").value,
+        }),
+      });
+      document.getElementById("idNote").textContent = "Identidad guardada fuera del repositorio.";
+      await refreshStatus();
     });
 
     document.getElementById("saveVoiceBtn").addEventListener("click", async () => {
-      const payload = {
-        voice_backend: document.getElementById("voiceBackend").value,
-        voice_id: document.getElementById("voiceId").value.trim(),
-        stt_model: document.getElementById("sttModel").value.trim() || "small",
-      };
-      await api("/api/voice", { method: "POST", body: JSON.stringify(payload) });
+      await api("/api/voice", {
+        method: "POST",
+        body: JSON.stringify({
+          voice_backend: document.getElementById("voiceBackend").value,
+          voice_id: document.getElementById("voiceId").value.trim(),
+          stt_model: document.getElementById("sttModel").value.trim() || "small",
+        }),
+      });
       document.getElementById("voiceNote").textContent = "Configuración de voz guardada.";
     });
 
     document.getElementById("saveConnectorsBtn").addEventListener("click", async () => {
       const payload = {};
-      for (const [key] of CONNECTOR_LABELS) {
+      CONNECTOR_LABELS.forEach(([key]) => {
         payload[key] = document.getElementById(`conn_${key}`).checked;
-      }
+      });
       await api("/api/connectors", { method: "POST", body: JSON.stringify(payload) });
       document.getElementById("connNote").textContent = "Conectores actualizados.";
+      await refreshStatus();
     });
 
     async function runTune(apply) {
       const res = await api("/api/tune", { method: "POST", body: JSON.stringify({ apply }) });
       document.getElementById("tuneNote").textContent =
         `${res.applied ? "Aplicado" : "Vista previa"}: ${res.profile.profile_id} (${res.profile.ollama_model}, ctx=${res.profile.context_length})`;
-      if (apply) await loadStatus();
+      if (apply) await refreshStatus();
     }
     document.getElementById("tuneDryBtn").addEventListener("click", () => runTune(false));
     document.getElementById("tuneApplyBtn").addEventListener("click", () => runTune(true));
 
-    Promise.all([loadStatus(), loadHistory()]).catch(err => {
-      appendBubble("assistant", err.message, "Error inicial", true);
+    async function uploadAvatar(role, fileInput) {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      await api(`/api/avatar/${role}`, { method: "POST", body: fd });
+      AVATAR_VER = Date.now();
+      fileInput.value = "";
+      await refreshStatus();
+      await loadHistory();
+    }
+    document.getElementById("agentAvatarInput").addEventListener("change", e => uploadAvatar("agent", e.target));
+    document.getElementById("userAvatarInput").addEventListener("change", e => uploadAvatar("user", e.target));
+
+    document.getElementById("delAgentAvatarBtn").addEventListener("click", async () => {
+      await api("/api/avatar/agent", { method: "DELETE" });
+      AVATAR_VER = Date.now();
+      await refreshStatus();
+      await loadHistory();
+    });
+    document.getElementById("delUserAvatarBtn").addEventListener("click", async () => {
+      await api("/api/avatar/user", { method: "DELETE" });
+      AVATAR_VER = Date.now();
+      await refreshStatus();
+      await loadHistory();
+    });
+
+    document.getElementById("authConfigForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      try {
+        await api("/api/auth/configure", {
+          method: "POST",
+          body: JSON.stringify({
+            enabled: true,
+            username: document.getElementById("authUser").value,
+            password: document.getElementById("authPass").value,
+          }),
+        });
+        document.getElementById("authPass").value = "";
+        document.getElementById("authNote").textContent = "Login opcional activado correctamente.";
+        await refreshStatus();
+      } catch (err) {
+        document.getElementById("authNote").textContent = err.message;
+      }
+    });
+    document.getElementById("disableAuthBtn").addEventListener("click", async () => {
+      await api("/api/auth/configure", {
+        method: "POST",
+        body: JSON.stringify({ enabled: false }),
+      });
+      document.getElementById("authNote").textContent = "Login opcional desactivado.";
+      await refreshStatus();
+    });
+
+    boot().catch(err => {
+      console.error(err);
     });
   </script>
 </body>

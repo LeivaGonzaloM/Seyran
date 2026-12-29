@@ -80,6 +80,14 @@ def get_self_improve_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "self_improve"
 
 
+def get_avatars_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "avatars"
+
+
+def get_auth_path(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "auth.toml"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 

@@ -34,10 +34,16 @@ from seyran.web_console import run_console
 console = Console()
 
 
-@click.group(help="Seyran — Capa local-first desacoplada sobre OpenJarvis.")
+@click.group(
+    help="Seyran — Capa local-first desacoplada sobre OpenJarvis.",
+    invoke_without_command=True,
+)
 @click.version_option(version=__version__, prog_name="seyran")
-def cli() -> None:
-    """Top-level Seyran CLI group."""
+@click.pass_context
+def cli(ctx: click.Context) -> None:
+    """Top-level Seyran CLI group. Bare `seyran` launches the web console."""
+    if ctx.invoked_subcommand is None:
+        run_console(host="127.0.0.1", port=0, open_browser=True, home=get_seyran_home())
 
 
 @cli.command("init", help="Ejecuta el onboarding local neutro (guarda fuera del repo).")
@@ -917,10 +923,10 @@ def chat_cmd(session_id: str, message: str | None, show_history: bool) -> None:
     run_interactive_chat(session_id=session_id, home=home, console=console)
 
 
-@cli.command("web", help="Inicia la consola web local en un puerto libre de 127.0.0.1.")
+@cli.command("web", help="Inicia y abre la consola web local en un puerto libre de 127.0.0.1.")
 @click.option("--host", default="127.0.0.1", help="Dirección loopback (solo 127.0.0.1/localhost).")
 @click.option("--port", default=0, type=int, help="Puerto (0 = detectar puerto libre).")
-@click.option("--open", "open_browser", is_flag=True, help="Abrir URL en el navegador.")
+@click.option("--open/--no-open", "open_browser", default=True, help="Abrir URL en el navegador.")
 def web_cmd(host: str, port: int, open_browser: bool) -> None:
     try:
         run_console(host=host, port=port, open_browser=open_browser, home=get_seyran_home())
@@ -931,7 +937,7 @@ def web_cmd(host: str, port: int, open_browser: bool) -> None:
 @cli.command("console", help="Alias de 'seyran web' (consola web local en puerto libre).")
 @click.option("--host", default="127.0.0.1", help="Dirección loopback (solo 127.0.0.1/localhost).")
 @click.option("--port", default=0, type=int, help="Puerto (0 = detectar puerto libre).")
-@click.option("--open", "open_browser", is_flag=True, help="Abrir URL en el navegador.")
+@click.option("--open/--no-open", "open_browser", default=True, help="Abrir URL en el navegador.")
 def console_cmd(host: str, port: int, open_browser: bool) -> None:
     try:
         run_console(host=host, port=port, open_browser=open_browser, home=get_seyran_home())

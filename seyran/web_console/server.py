@@ -10,8 +10,8 @@ from typing import Any
 from urllib.parse import urlparse
 
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from seyran import __version__
@@ -38,11 +38,22 @@ from seyran.history import (
 from seyran.llm_client import chat_completion, check_ollama
 from seyran.openjarvis_bridge import inspect_openjarvis
 from seyran.paths import get_seyran_home
+from seyran.profile_auth import (
+    delete_avatar,
+    disable_profile_login,
+    find_avatar,
+    load_auth_config,
+    save_avatar,
+    set_profile_login,
+    verify_profile_login,
+)
+from seyran.security import append_audit_event, read_audit_events
 from seyran.voice import detect_voice_capabilities, list_voices
 
 ALLOWED_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 TOKEN_COOKIE_NAME = "seyran_session_token"
 TOKEN_HEADER_NAME = "x-seyran-token"
+AUTH_COOKIE_NAME = "seyran_profile_auth"
 _STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
 
 
@@ -103,6 +114,22 @@ class VoiceUpdateRequest(BaseModel):
     language: str | None = Field(default=None, min_length=2, max_length=16)
 
 
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=80)
+    password: str = Field(..., min_length=1, max_length=200)
+
+
+class AuthConfigureRequest(BaseModel):
+    enabled: bool
+    username: str = Field(default="", max_length=80)
+    password: str = Field(default="", max_length=200)
+
+
+class MemoryCreateRequest(BaseModel):
+    content: str = Field(..., min_length=1, max_length=4000)
+    tags: list[str] = Field(default_factory=list)
+
+
 def _is_allowed_request_host(request: Request) -> bool:
     raw_host = request.headers.get("host", "").strip()
     if not raw_host:
@@ -121,6 +148,7 @@ def create_app(
     """Create the local FastAPI web console application."""
     target_home = home or get_seyran_home()
     token = session_token or secrets.token_urlsafe(32)
+    profile_sessions: set[str] = set()
 
     app = FastAPI(
         title="Seyran Local Web Console",
@@ -131,6 +159,7 @@ def create_app(
     )
     app.state.seyran_home = target_home
     app.state.session_token = token
+    app.state.profile_sessions = profile_sessions
 
     @app.middleware("http")
     async def local_security_middleware(request: Request, call_next):
@@ -163,6 +192,20 @@ def create_app(
         if not secrets.compare_digest(provided, app.state.session_token):
             raise HTTPException(status_code=403, detail="Token de sesión local inválido o ausente.")
 
+    def require_auth(
+        request: Request,
+        x_seyran_token: str | None = Header(default=None, alias=TOKEN_HEADER_NAME),
+    ) -> None:
+        require_token(request, x_seyran_token)
+        cfg = load_auth_config(app.state.seyran_home)
+        if cfg.enabled:
+            auth_cookie = request.cookies.get(AUTH_COOKIE_NAME, "")
+            if not auth_cookie or auth_cookie not in app.state.profile_sessions:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Inicio de sesión de perfil requerido.",
+                )
+
     @app.get("/", response_class=HTMLResponse)
     def index() -> HTMLResponse:
         html = _STATIC_INDEX.read_text(encoding="utf-8")
@@ -177,22 +220,153 @@ def create_app(
         )
         return response
 
-    @app.get("/api/status", dependencies=[Depends(require_token)])
+    # -- Optional profile login endpoints ---------------------------------------
+
+    @app.get("/api/auth/status", dependencies=[Depends(require_token)])
+    def api_auth_status(request: Request) -> dict[str, Any]:
+        h = app.state.seyran_home
+        cfg = load_auth_config(h)
+        identity = load_identity(h)
+        auth_cookie = request.cookies.get(AUTH_COOKIE_NAME, "")
+        authenticated = (not cfg.enabled) or (auth_cookie in app.state.profile_sessions)
+        return {
+            "login_enabled": cfg.enabled,
+            "username": cfg.username if cfg.enabled else "",
+            "authenticated": authenticated,
+            "agent_name": identity.agent_name,
+            "has_agent_avatar": find_avatar("agent", home=h) is not None,
+            "has_user_avatar": find_avatar("user", home=h) is not None,
+        }
+
+    @app.post("/api/auth/login", dependencies=[Depends(require_token)])
+    def api_auth_login(req: LoginRequest) -> JSONResponse:
+        h = app.state.seyran_home
+        if not verify_profile_login(req.username, req.password, home=h):
+            append_audit_event("console_login_failed", {"username": req.username}, home=h)
+            raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos.")
+        sess = secrets.token_urlsafe(32)
+        app.state.profile_sessions.add(sess)
+        append_audit_event("console_login_ok", {"username": req.username}, home=h)
+        resp = JSONResponse({"ok": True, "username": req.username})
+        resp.set_cookie(
+            key=AUTH_COOKIE_NAME,
+            value=sess,
+            httponly=True,
+            samesite="strict",
+            path="/",
+        )
+        return resp
+
+    @app.post("/api/auth/logout", dependencies=[Depends(require_token)])
+    def api_auth_logout(request: Request) -> JSONResponse:
+        auth_cookie = request.cookies.get(AUTH_COOKIE_NAME, "")
+        if auth_cookie:
+            app.state.profile_sessions.discard(auth_cookie)
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(key=AUTH_COOKIE_NAME, path="/")
+        return resp
+
+    @app.post("/api/auth/configure", dependencies=[Depends(require_auth)])
+    def api_auth_configure(req: AuthConfigureRequest) -> JSONResponse:
+        h = app.state.seyran_home
+        if req.enabled:
+            try:
+                cfg = set_profile_login(req.username, req.password, home=h)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            sess = secrets.token_urlsafe(32)
+            app.state.profile_sessions.clear()
+            app.state.profile_sessions.add(sess)
+            append_audit_event("console_login_enabled", {"username": cfg.username}, home=h)
+            resp = JSONResponse({"ok": True, "login_enabled": True, "username": cfg.username})
+            resp.set_cookie(
+                key=AUTH_COOKIE_NAME,
+                value=sess,
+                httponly=True,
+                samesite="strict",
+                path="/",
+            )
+            return resp
+        disable_profile_login(home=h)
+        app.state.profile_sessions.clear()
+        append_audit_event("console_login_disabled", {}, home=h)
+        resp = JSONResponse({"ok": True, "login_enabled": False, "username": ""})
+        resp.delete_cookie(key=AUTH_COOKIE_NAME, path="/")
+        return resp
+
+    # -- Avatar endpoints (agent / user) ----------------------------------------
+
+    @app.get("/api/avatar/{role}", dependencies=[Depends(require_token)])
+    def api_get_avatar(role: str):
+        try:
+            found = find_avatar(role, home=app.state.seyran_home)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not found:
+            raise HTTPException(status_code=404, detail="Avatar no configurado.")
+        path, mime = found
+        return FileResponse(path, media_type=mime)
+
+    @app.post("/api/avatar/{role}", dependencies=[Depends(require_auth)])
+    async def api_upload_avatar(role: str, file: UploadFile = File(...)) -> dict[str, Any]:
+        content = await file.read()
+        try:
+            saved = save_avatar(
+                role,
+                content,
+                file.content_type or "",
+                home=app.state.seyran_home,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        append_audit_event(
+            "avatar_updated", {"role": role, "bytes": len(content)}, home=app.state.seyran_home
+        )
+        return {"ok": True, "role": role, "file": saved.name}
+
+    @app.delete("/api/avatar/{role}", dependencies=[Depends(require_auth)])
+    def api_delete_avatar(role: str) -> dict[str, Any]:
+        try:
+            removed = delete_avatar(role, home=app.state.seyran_home)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, "role": role, "removed": removed}
+
+    # -- Core status & orchestrator endpoints -----------------------------------
+
+    @app.get("/api/status", dependencies=[Depends(require_auth)])
     def api_status() -> dict[str, Any]:
+        from integrations.memory import get_memory_status  # noqa: PLC0415
+        from integrations.providers import detect_providers  # noqa: PLC0415
+        from seyran.skills import load_lockfile, load_skills_state  # noqa: PLC0415
+
         h = app.state.seyran_home
         identity = load_identity(h)
         runtime = load_runtime(h)
         channels = load_channels(h)
         connectors = load_connectors(h)
+        auth_cfg = load_auth_config(h)
         hw = detect_hardware(h)
         oj = inspect_openjarvis()
         ollama = check_ollama(runtime.ollama_host)
+        mem = get_memory_status(h)
+        skills_state = load_skills_state(h)
+        lock_entries = load_lockfile()
+        providers = detect_providers()
         return {
             "version": __version__,
             "home": str(h),
             "identity": identity.model_dump(),
             "system_prompt": render_system_prompt(identity),
             "runtime": runtime.model_dump(),
+            "avatars": {
+                "agent": find_avatar("agent", home=h) is not None,
+                "user": find_avatar("user", home=h) is not None,
+            },
+            "auth": {
+                "login_enabled": auth_cfg.enabled,
+                "username": auth_cfg.username if auth_cfg.enabled else "",
+            },
             "whatsapp": {
                 "enabled": channels.enabled,
                 "adapter": channels.adapter,
@@ -200,6 +374,30 @@ def create_app(
                 "agent_phone_configured": bool(channels.agent_phone),
             },
             "connectors": connectors.model_dump(),
+            "providers": [
+                {"name": p.name, "kind": p.kind, "available": p.available, "detail": p.detail}
+                for p in providers
+            ],
+            "memory": {
+                "active_backend": mem.active_backend,
+                "native_count": mem.native_count,
+                "openviking_reachable": mem.openviking_reachable,
+            },
+            "skills": {
+                "active_profiles": skills_state.active_profiles,
+                "lock_count": len(lock_entries),
+                "entries": [
+                    {
+                        "id": e.id,
+                        "profile": e.profile,
+                        "license": e.license,
+                        "commit": e.commit[:10],
+                        "status": e.install_status,
+                        "active": e.profile in skills_state.active_profiles,
+                    }
+                    for e in lock_entries
+                ],
+            },
             "hardware": {
                 "os": f"{hw.os_name} {hw.os_release}",
                 "machine": hw.machine,
@@ -210,6 +408,7 @@ def create_app(
                 "ram_available_gb": hw.ram_available_gb,
                 "gpu": f"{hw.gpu.vendor} — {hw.gpu.name} ({hw.gpu.vram_gb:.1f} GB)",
                 "disk_free_gb": hw.disk.free_gb,
+                "disk_total_gb": hw.disk.total_gb,
             },
             "openjarvis": {
                 "installed": oj.installed,
@@ -223,9 +422,10 @@ def create_app(
                 "models": ollama.models,
                 "error": ollama.error,
             },
+            "audit_recent": read_audit_events(limit=8, home=h),
         }
 
-    @app.get("/api/history", dependencies=[Depends(require_token)])
+    @app.get("/api/history", dependencies=[Depends(require_auth)])
     def api_history(
         session_id: str = Query(default=DEFAULT_SESSION_ID),
         limit: int = Query(default=50, ge=1, le=200),
@@ -249,7 +449,7 @@ def create_app(
             ],
         }
 
-    @app.delete("/api/history/{session_id}", dependencies=[Depends(require_token)])
+    @app.delete("/api/history/{session_id}", dependencies=[Depends(require_auth)])
     def api_clear_history(session_id: str) -> dict[str, Any]:
         try:
             removed = clear_session(session_id, home=app.state.seyran_home)
@@ -257,7 +457,7 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"session_id": session_id, "cleared": removed}
 
-    @app.post("/api/chat", dependencies=[Depends(require_token)])
+    @app.post("/api/chat", dependencies=[Depends(require_auth)])
     def api_chat(req: ChatRequest) -> dict[str, Any]:
         h = app.state.seyran_home
         identity = load_identity(h)
@@ -282,7 +482,7 @@ def create_app(
             "session_id": req.session_id,
         }
 
-    @app.post("/api/config/identity", dependencies=[Depends(require_token)])
+    @app.post("/api/config/identity", dependencies=[Depends(require_auth)])
     def api_update_identity(req: IdentityUpdateRequest) -> dict[str, Any]:
         h = app.state.seyran_home
         current = load_identity(h)
@@ -308,17 +508,17 @@ def create_app(
             "system_prompt": render_system_prompt(updated),
         }
 
-    @app.get("/api/connectors", dependencies=[Depends(require_token)])
+    @app.get("/api/connectors", dependencies=[Depends(require_auth)])
     def api_get_connectors() -> dict[str, Any]:
         return load_connectors(app.state.seyran_home).model_dump()
 
-    @app.post("/api/connectors", dependencies=[Depends(require_token)])
+    @app.post("/api/connectors", dependencies=[Depends(require_auth)])
     def api_update_connectors(req: ConnectorsUpdateRequest) -> dict[str, Any]:
         cfg = ConnectorsConfig(**req.model_dump())
         save_connectors(cfg, home=app.state.seyran_home)
         return {"ok": True, "connectors": cfg.model_dump()}
 
-    @app.post("/api/tune", dependencies=[Depends(require_token)])
+    @app.post("/api/tune", dependencies=[Depends(require_auth)])
     def api_tune(req: TuneRequest) -> dict[str, Any]:
         h = app.state.seyran_home
         hw = detect_hardware(h)
@@ -344,7 +544,7 @@ def create_app(
             },
         }
 
-    @app.get("/api/voice", dependencies=[Depends(require_token)])
+    @app.get("/api/voice", dependencies=[Depends(require_auth)])
     def api_get_voice() -> dict[str, Any]:
         h = app.state.seyran_home
         identity = load_identity(h)
@@ -374,7 +574,7 @@ def create_app(
             ],
         }
 
-    @app.post("/api/voice", dependencies=[Depends(require_token)])
+    @app.post("/api/voice", dependencies=[Depends(require_auth)])
     def api_update_voice(req: VoiceUpdateRequest) -> dict[str, Any]:
         h = app.state.seyran_home
         identity = load_identity(h)
@@ -392,6 +592,42 @@ def create_app(
             "language": identity.language,
         }
 
+    # -- Memory quick endpoints -------------------------------------------------
+
+    @app.get("/api/memory", dependencies=[Depends(require_auth)])
+    def api_list_memory() -> dict[str, Any]:
+        from integrations.memory import get_memory_store  # noqa: PLC0415
+
+        store, _ = get_memory_store(app.state.seyran_home)
+        items = store.list_items(limit=50)
+        return {
+            "backend": store.backend_name,
+            "items": [
+                {
+                    "item_id": i.item_id,
+                    "content": i.content,
+                    "tags": i.tags,
+                    "created_at": i.created_at,
+                }
+                for i in items
+            ],
+        }
+
+    @app.post("/api/memory", dependencies=[Depends(require_auth)])
+    def api_add_memory(req: MemoryCreateRequest) -> dict[str, Any]:
+        from integrations.memory import get_memory_store  # noqa: PLC0415
+
+        store, _ = get_memory_store(app.state.seyran_home)
+        item = store.remember(req.content, tags=req.tags)
+        return {"ok": True, "item_id": item.item_id, "content": item.content, "tags": item.tags}
+
+    @app.delete("/api/memory/{item_id}", dependencies=[Depends(require_auth)])
+    def api_delete_memory(item_id: str) -> dict[str, Any]:
+        from integrations.memory import get_memory_store  # noqa: PLC0415
+
+        store, _ = get_memory_store(app.state.seyran_home)
+        return {"ok": True, "deleted": store.forget(item_id)}
+
     return app
 
 
@@ -399,10 +635,10 @@ def run_console(
     *,
     host: str = "127.0.0.1",
     port: int = 0,
-    open_browser: bool = False,
+    open_browser: bool = True,
     home: Path | None = None,
 ) -> None:
-    """Start the local web console server on a free loopback port."""
+    """Start the local web console server on a free loopback port and open it."""
     safe_host = assert_loopback_host(host)
     chosen_port = port if port > 0 else find_free_port(safe_host)
     url_host = f"[{safe_host}]" if ":" in safe_host else safe_host
