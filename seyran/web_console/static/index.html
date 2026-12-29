@@ -23,29 +23,85 @@
       --warn: #e5b84b;
       --err: #e86b6b;
       --radius: 14px;
+      --glass: rgba(12, 12, 16, 0.86);
+      --stage-bg: rgba(8, 8, 11, 0.42);
+      --input-bg: #0a0a0e;
+      --grid-line: rgba(212, 175, 55, 0.032);
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --obsidian: #f6f2e9;
+      --surface: #efe9db;
+      --panel: #ffffff;
+      --panel-2: #faf6ec;
+      --gold: #a87f1d;
+      --gold-bright: #8a6410;
+      --gold-dim: rgba(168, 127, 29, 0.25);
+      --gold-glow: rgba(168, 127, 29, 0.11);
+      --border: rgba(168, 127, 29, 0.28);
+      --border-soft: rgba(40, 32, 18, 0.10);
+      --text: #1c1812;
+      --muted: #6e6350;
+      --ok: #1f8a5b;
+      --warn: #a0700a;
+      --err: #b83737;
+      --glass: rgba(250, 246, 236, 0.88);
+      --stage-bg: rgba(246, 242, 233, 0.55);
+      --input-bg: #ffffff;
+      --grid-line: rgba(168, 127, 29, 0.075);
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body {
       font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
       background:
-        radial-gradient(900px 500px at 50% -10%, rgba(212, 175, 55, 0.12), transparent 60%),
-        radial-gradient(700px 400px at 100% 100%, rgba(212, 175, 55, 0.06), transparent 55%),
+        radial-gradient(900px 500px at 50% -10%, rgba(212, 175, 55, 0.18), transparent 60%),
+        radial-gradient(700px 420px at 100% 100%, rgba(212, 175, 55, 0.10), transparent 55%),
         var(--obsidian);
       color: var(--text);
       overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
-    /* Subtle futuristic grid */
+    /* Animated futuristic canvas & drifting grid */
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    @keyframes driftGrid {
+      0% { background-position: 0 0, 0 0; }
+      100% { background-position: 48px 48px, 48px 48px; }
+    }
+    @keyframes auraPulse {
+      0%, 100% { opacity: 0.65; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.06); }
+    }
     body::before {
       content: "";
       position: fixed;
       inset: 0;
       background-image:
-        linear-gradient(rgba(212, 175, 55, 0.025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(212, 175, 55, 0.025) 1px, transparent 1px);
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
       background-size: 48px 48px;
+      animation: driftGrid 18s linear infinite;
       pointer-events: none;
       z-index: 0;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: -20%;
+      background: radial-gradient(circle at 50% 45%, rgba(212, 175, 55, 0.11), transparent 48%);
+      animation: auraPulse 9s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body::before, body::after { animation: none; }
     }
     .app {
       position: relative;
@@ -53,7 +109,52 @@
       display: grid;
       grid-template-columns: 248px 1fr 296px;
       height: 100vh;
+      transition: grid-template-columns 0.25s ease;
     }
+    .app.hide-left { grid-template-columns: 0 1fr 296px; }
+    .app.hide-right { grid-template-columns: 248px 1fr 0; }
+    .app.hide-left.hide-right { grid-template-columns: 0 1fr 0; }
+    .app.hide-left .nav-rail,
+    .app.hide-right .telemetry-rail {
+      opacity: 0;
+      pointer-events: none;
+      padding: 0;
+      border: none;
+      overflow: hidden;
+    }
+    .channel-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+      background: var(--panel);
+      gap: 2px;
+    }
+    .channel-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 4px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .channel-tab.active {
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: #090806;
+    }
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--gold-bright);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--gold-glow); }
     @media (max-width: 1120px) {
       .app { grid-template-columns: 220px 1fr; }
       .telemetry-rail { display: none; }
@@ -87,7 +188,7 @@
 
     /* Left navigation rail */
     .nav-rail {
-      background: rgba(12, 12, 16, 0.88);
+      background: var(--glass);
       backdrop-filter: blur(18px);
       border-right: 1px solid var(--border);
       padding: 18px 14px;
@@ -189,7 +290,7 @@
       display: flex;
       flex-direction: column;
       min-height: 0;
-      background: rgba(8, 8, 11, 0.55);
+      background: var(--stage-bg);
     }
     .topbar {
       display: flex;
@@ -340,7 +441,7 @@
     }
     input[type="text"], input[type="password"], select {
       width: 100%;
-      background: #0a0a0e;
+      background: var(--input-bg);
       color: var(--text);
       border: 1px solid var(--border-soft);
       border-radius: 10px;
@@ -397,7 +498,7 @@
 
     /* Right Telemetry Rail */
     .telemetry-rail {
-      background: rgba(12, 12, 16, 0.88);
+      background: var(--glass);
       backdrop-filter: blur(18px);
       border-left: 1px solid var(--border);
       padding: 18px 16px;
@@ -454,6 +555,7 @@
   </style>
 </head>
 <body>
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
   <!-- Optional Profile Login Gate -->
   <div class="login-overlay" id="loginOverlay">
     <div class="login-box">
@@ -469,7 +571,7 @@
     </div>
   </div>
 
-  <div class="app">
+  <div class="app" id="appShell">
     <!-- Left Navigation Rail -->
     <aside class="nav-rail">
       <div class="brand-card">
@@ -508,11 +610,19 @@
     <main class="stage">
       <header class="topbar">
         <div class="topbar-left">
+          <button class="icon-btn" type="button" id="toggleLeftBtn" title="Ocultar/mostrar menú">◧</button>
           <span class="topbar-title" id="viewTitle">Conversar</span>
+          <div class="channel-switch" id="channelSwitch">
+            <button type="button" class="channel-tab active" data-channel="console">Consola</button>
+            <button type="button" class="channel-tab" data-channel="whatsapp">WhatsApp en vivo</button>
+          </div>
           <span class="pill" id="loopbackPill"><span class="status-dot"></span>127.0.0.1</span>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill warn" id="ollamaBadge"><span class="status-dot"></span>Verificando Ollama…</span>
+          <button class="icon-btn" type="button" id="zenBtn" title="Modo foco (solo chat)">Zen</button>
+          <button class="icon-btn" type="button" id="themeBtn" title="Cambiar modo oscuro / claro">☀</button>
+          <button class="icon-btn" type="button" id="toggleRightBtn" title="Ocultar/mostrar telemetría">◨</button>
           <button class="ghost" type="button" id="logoutBtn" style="display:none;">Cerrar sesión</button>
           <button class="ghost" type="button" id="clearChatBtn">Limpiar</button>
         </div>
@@ -741,8 +851,139 @@
   <script>
     const TOKEN = "__SEYRAN_SESSION_TOKEN__";
     let CURRENT_SESSION = "default";
+    let CURRENT_CHANNEL = "console";
+    let WSP_TIMER = null;
     let STATE = null;
     let AVATAR_VER = Date.now();
+
+    // Theme persistence (dark obsidian+gold by default / light ivory+gold)
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const btn = document.getElementById("themeBtn");
+      if (btn) btn.textContent = theme === "light" ? "☾" : "☀";
+      try { localStorage.setItem("seyran_theme", theme); } catch (_) {}
+    }
+    try { applyTheme(localStorage.getItem("seyran_theme") || "dark"); } catch (_) { applyTheme("dark"); }
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      applyTheme(next);
+    });
+
+    // Collapsible sidebars & Zen chat mode
+    const appShell = document.getElementById("appShell");
+    document.getElementById("toggleLeftBtn").addEventListener("click", () => appShell.classList.toggle("hide-left"));
+    document.getElementById("toggleRightBtn").addEventListener("click", () => appShell.classList.toggle("hide-right"));
+    document.getElementById("zenBtn").addEventListener("click", () => {
+      const bothHidden = appShell.classList.contains("hide-left") && appShell.classList.contains("hide-right");
+      appShell.classList.toggle("hide-left", !bothHidden);
+      appShell.classList.toggle("hide-right", !bothHidden);
+    });
+
+    // Epic animated futuristic gold-dust constellation background
+    (function initCanvas() {
+      const canvas = document.getElementById("bgCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let w = 0, h = 0;
+      const count = 42;
+      const nodes = [];
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resize);
+      resize();
+      for (let i = 0; i < count; i++) {
+        nodes.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          r: 1.1 + Math.random() * 1.8,
+        });
+      }
+      function frame() {
+        ctx.clearRect(0, 0, w, h);
+        const light = document.documentElement.getAttribute("data-theme") === "light";
+        const rgb = light ? "168,127,29" : "212,175,55";
+        for (let i = 0; i < nodes.length; i++) {
+          const a = nodes[i];
+          if (!reduce) {
+            a.x += a.vx; a.y += a.vy;
+            if (a.x < 0 || a.x > w) a.vx *= -1;
+            if (a.y < 0 || a.y > h) a.vy *= -1;
+          }
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${rgb},${light ? 0.38 : 0.45})`;
+          ctx.fill();
+          for (let j = i + 1; j < nodes.length; j++) {
+            const b = nodes[j];
+            const dx = a.x - b.x, dy = a.y - b.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 130) {
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.strokeStyle = `rgba(${rgb},${(1 - d / 130) * (light ? 0.14 : 0.18)})`;
+              ctx.lineWidth = 0.7;
+              ctx.stroke();
+            }
+          }
+        }
+        if (!reduce) requestAnimationFrame(frame);
+      }
+      frame();
+    })();
+
+    // Channel switcher: Console vs live WhatsApp
+    async function loadWhatsAppFeed() {
+      const box = document.getElementById("messages");
+      const data = await api("/api/whatsapp/feed");
+      box.replaceChildren();
+      if (!data.feed.length) {
+        const hero = document.createElement("div");
+        hero.className = "empty-hero";
+        const h1 = document.createElement("h1");
+        h1.textContent = "WhatsApp en vivo";
+        const p = document.createElement("p");
+        p.textContent = data.enabled
+          ? `Escuchando a Maestro (${data.master_phone || "sin configurar"}) · Modo otros chats: ${data.other_chats_mode} · Cola pendiente: ${data.pending_queue}.`
+          : "Canal WhatsApp aún desactivado. Configura agent_phone y master_phone en Perfil y Acceso.";
+        hero.append(h1, p);
+        box.appendChild(hero);
+        return;
+      }
+      data.feed.forEach(ev => {
+        const isOut = ev.direction === "outbound";
+        const meta = `${ev.role} · ${ev.action} · ${String(ev.timestamp || "").slice(11, 19)}`;
+        appendBubble(isOut ? "assistant" : "user", ev.content, meta);
+      });
+    }
+
+    function setChannel(ch) {
+      CURRENT_CHANNEL = ch;
+      document.querySelectorAll(".channel-tab").forEach(b => b.classList.toggle("active", b.dataset.channel === ch));
+      const input = document.getElementById("chatInput");
+      if (WSP_TIMER) { clearInterval(WSP_TIMER); WSP_TIMER = null; }
+      if (ch === "whatsapp") {
+        input.placeholder = "Enviar / encolar mensaje de WhatsApp al Maestro…";
+        loadWhatsAppFeed().catch(() => {});
+        WSP_TIMER = setInterval(() => {
+          if (CURRENT_CHANNEL === "whatsapp") loadWhatsAppFeed().catch(() => {});
+        }, 4000);
+      } else {
+        input.placeholder = "Habla con tu agente local… (Enter para enviar)";
+        loadHistory().catch(() => {});
+      }
+    }
+    document.querySelectorAll(".channel-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        switchView("chat");
+        setChannel(btn.dataset.channel);
+      });
+    });
 
     const VIEW_TITLES = {
       chat: "Conversar",
@@ -1124,6 +1365,18 @@
       const text = input.value.trim();
       if (!text) return;
       input.value = "";
+      if (CURRENT_CHANNEL === "whatsapp") {
+        try {
+          await api("/api/whatsapp/send", {
+            method: "POST",
+            body: JSON.stringify({ message: text }),
+          });
+          await loadWhatsAppFeed();
+        } catch (err) {
+          appendBubble("assistant", err.message, "WhatsApp", true);
+        }
+        return;
+      }
       appendBubble("user", text, "Tú");
       try {
         const res = await api("/api/chat", {

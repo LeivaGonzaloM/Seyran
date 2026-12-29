@@ -196,6 +196,54 @@ def list_outbound_queue(*, home: Path | None = None) -> list[QueuedMessage]:
     return out
 
 
+def append_live_event(
+    *,
+    direction: str,
+    sender: str,
+    content: str,
+    role: str = "master",
+    action: str = "execute_master",
+    home: Path | None = None,
+) -> dict[str, str]:
+    """Append an event to the local WhatsApp live feed log (0600)."""
+    queue_dir = ensure_secure_dir(get_queue_dir(home))
+    feed_file = queue_dir / "whatsapp_live.jsonl"
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "direction": direction,
+        "sender": sender,
+        "role": role,
+        "action": action,
+        "content": content,
+    }
+    with feed_file.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    if os.name == "posix":
+        try:
+            os.chmod(feed_file, 0o600)
+        except OSError:
+            pass
+    return entry
+
+
+def list_live_feed(*, limit: int = 100, home: Path | None = None) -> list[dict[str, str]]:
+    """Return recent live WhatsApp events sorted chronologically."""
+    feed_file = get_queue_dir(home) / "whatsapp_live.jsonl"
+    if not feed_file.is_file():
+        return []
+    out: list[dict[str, str]] = []
+    for line in feed_file.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(raw, dict):
+            out.append({k: str(v) for k, v in raw.items()})
+    return out[-limit:]
+
+
 def prepare_pairing(
     cfg: WhatsAppChannelsConfig,
     *,
@@ -225,8 +273,10 @@ __all__ = [
     "IncomingWhatsAppDecision",
     "QueuedMessage",
     "TOS_WARNING",
+    "append_live_event",
     "enqueue_outbound",
     "evaluate_incoming_message",
+    "list_live_feed",
     "list_outbound_queue",
     "prepare_pairing",
 ]

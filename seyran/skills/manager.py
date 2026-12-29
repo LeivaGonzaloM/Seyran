@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from seyran.config import read_toml, write_secure_toml
 from seyran.paths import get_repo_root, get_skills_install_dir, get_skills_state_path
 
-KNOWN_PROFILES = ("core", "science", "security", "design")
+KNOWN_PROFILES = ("core", "engineering", "science", "security", "design")
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n?", re.DOTALL)
 
 
@@ -154,6 +154,36 @@ def build_progressive_index(
         used += len(line) + 1
         included += 1
     return "\n".join(lines), included
+
+
+def install_skill_from_lock(
+    skill_id: str,
+    *,
+    home: Path | None = None,
+    confirm_authorized_defensive: bool = False,
+) -> Path:
+    """Shallow-clone a locked skill repository outside the Git repo into SEYRAN_HOME."""
+    import subprocess  # noqa: PLC0415
+
+    entries = {e.id: e for e in load_lockfile()}
+    if skill_id not in entries:
+        raise ValueError(f"Skill '{skill_id}' no existe en skills/skills.lock.")
+    entry = entries[skill_id]
+    if entry.requires_authorization_confirmation and not confirm_authorized_defensive:
+        raise PermissionError(
+            f"La skill '{skill_id}' requiere confirmación explícita "
+            "(--confirm-authorized-defensive)."
+        )
+    dest = get_skills_install_dir(home) / "installed" / entry.id
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists():
+        subprocess.run(
+            ["git", "clone", "--depth", "1", entry.repo, str(dest)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    return dest
 
 
 def load_skill_markdown(skill_file: Path, *, max_chars: int = 16000) -> tuple[dict[str, str], str]:

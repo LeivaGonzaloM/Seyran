@@ -1,0 +1,9 @@
+[profile]
+id = "engineering"
+enabled_by_default = false
+description = "Software engineering and orchestrator skills (superpowers, anthropic-skills, vercel-agent-skills)."
+skills = [
+    "superpowers",
+    "anthropic-skills",
+    "vercel-agent-skills",
+]

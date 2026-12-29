@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28",
+  "updated_at": "2026-12-29",
   "entries": [
     {
       "id": "diagram-design",
@@ -10,6 +10,42 @@
       "commit": "9b05b657b0aa7623f125d2076207d45145beb809",
       "tag": "v2.6.286",
       "subpath": "skills/diagram-design",
+      "license": "MIT",
+      "sha256": null,
+      "install_status": "not_installed"
+    },
+    {
+      "id": "superpowers",
+      "profile": "engineering",
+      "enabled_by_default": false,
+      "repo": "https://github.com/obra/superpowers",
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "tag": "",
+      "subpath": "skills",
+      "license": "MIT",
+      "sha256": null,
+      "install_status": "not_installed"
+    },
+    {
+      "id": "anthropic-skills",
+      "profile": "engineering",
+      "enabled_by_default": false,
+      "repo": "https://github.com/anthropics/skills",
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+      "tag": "",
+      "subpath": "skills",
+      "license": "Apache-2.0",
+      "sha256": null,
+      "install_status": "not_installed"
+    },
+    {
+      "id": "vercel-agent-skills",
+      "profile": "engineering",
+      "enabled_by_default": false,
+      "repo": "https://github.com/vercel-labs/agent-skills",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "tag": "",
+      "subpath": "skills",
       "license": "MIT",
       "sha256": null,
       "install_status": "not_installed"

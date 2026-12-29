@@ -167,3 +167,14 @@ def test_web_whatsapp_dual_number_validation(tmp_path: Path) -> None:
     assert saved["master_phone"] == "+5491100000001"
     assert saved["agent_phone"] == "+5491100000002"
     assert saved["other_chats_instructions"] == "Solo confirmar recepción."
+
+    # Live WhatsApp feed & queued send
+    res_send = client.post(
+        "/api/whatsapp/send",
+        headers=headers,
+        json={"message": "Ping desde consola"},
+    )
+    assert res_send.status_code == 200
+    feed = client.get("/api/whatsapp/feed", headers=headers).json()
+    assert feed["pending_queue"] == 1
+    assert feed["feed"][-1]["content"] == "Ping desde consola"

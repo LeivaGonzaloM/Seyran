@@ -127,6 +127,11 @@ class AuthConfigureRequest(BaseModel):
     password: str = Field(default="", max_length=200)
 
 
+class WhatsAppSendRequest(BaseModel):
+    to_phone: str = Field(default="", max_length=32)
+    message: str = Field(..., min_length=1, max_length=4000)
+
+
 class MemoryCreateRequest(BaseModel):
     content: str = Field(..., min_length=1, max_length=4000)
     tags: list[str] = Field(default_factory=list)
@@ -689,6 +694,47 @@ def create_app(
             home=app.state.seyran_home,
         )
         return {"ok": True, "whatsapp": cfg.model_dump()}
+
+    @app.get("/api/whatsapp/feed", dependencies=[Depends(require_auth)])
+    def api_whatsapp_feed(limit: int = Query(default=100, ge=1, le=200)) -> dict[str, Any]:
+        from integrations.whatsapp import list_live_feed, list_outbound_queue  # noqa: PLC0415
+
+        h = app.state.seyran_home
+        cfg = load_channels(h)
+        return {
+            "enabled": cfg.enabled,
+            "master_phone": cfg.master_phone,
+            "agent_phone": cfg.agent_phone,
+            "other_chats_mode": cfg.other_chats_mode,
+            "feed": list_live_feed(limit=limit, home=h),
+            "pending_queue": len(list_outbound_queue(home=h)),
+        }
+
+    @app.post("/api/whatsapp/send", dependencies=[Depends(require_auth)])
+    def api_whatsapp_send(req: WhatsAppSendRequest) -> dict[str, Any]:
+        from integrations.whatsapp import append_live_event, enqueue_outbound  # noqa: PLC0415
+
+        h = app.state.seyran_home
+        cfg = load_channels(h)
+        target = req.to_phone.strip() or cfg.master_phone
+        if not target:
+            raise HTTPException(
+                status_code=400,
+                detail="Configura master_phone o indica un destinatario E.164.",
+            )
+        try:
+            queued = enqueue_outbound(target, req.message, home=h)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        event = append_live_event(
+            direction="outbound",
+            sender=cfg.agent_phone or "agent",
+            content=req.message,
+            role="agent",
+            action="queued_outbound",
+            home=h,
+        )
+        return {"ok": True, "queued_id": queued.msg_id, "event": event}
 
     return app
 

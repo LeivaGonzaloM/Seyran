@@ -712,6 +712,27 @@ def skills_index_cmd() -> None:
     console.print(f"[dim]Entradas incluidas: {count}[/dim]")
 
 
+@skills_group.command("install", help="Instala una skill de skills.lock fuera del repositorio.")
+@click.argument("skill_id")
+@click.option(
+    "--confirm-authorized-defensive",
+    is_flag=True,
+    help="Requerido para colecciones de perfil 'security'.",
+)
+def skills_install_cmd(skill_id: str, confirm_authorized_defensive: bool) -> None:
+    from seyran.skills import install_skill_from_lock  # noqa: PLC0415
+
+    try:
+        dest = install_skill_from_lock(
+            skill_id,
+            home=get_seyran_home(),
+            confirm_authorized_defensive=confirm_authorized_defensive,
+        )
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"[green]Skill instalada en:[/green] {dest}")
+
+
 @cli.command("connect", help="Genera un borrador de conector bajo demanda con escaneo estático.")
 @click.argument("target")
 def connect_cmd(target: str) -> None:
