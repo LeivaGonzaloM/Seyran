@@ -202,6 +202,11 @@ class MemoryCreateRequest(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
 
+class SecretUpdateRequest(BaseModel):
+    key: str = Field(..., min_length=3, max_length=64)
+    value: str = Field(default="", max_length=1024)
+
+
 class WhatsAppUpdateRequest(BaseModel):
     enabled: bool = False
     adapter: str = Field(default="baileys", pattern=r"^(baileys|cloud_api)$")
@@ -245,6 +250,9 @@ def create_app(
         redoc_url=None,
         openapi_url=None,
     )
+    from seyran.secrets_vault import load_secrets_into_env  # noqa: PLC0415
+
+    load_secrets_into_env(target_home)
     app.state.seyran_home = target_home
     app.state.session_token = token
     app.state.profile_sessions = profile_sessions
@@ -1274,6 +1282,27 @@ def create_app(
             home=app.state.seyran_home,
         )
         return {"ok": True, "item": item}
+
+    @app.get("/api/secrets", dependencies=[Depends(require_auth)])
+    def api_get_secrets() -> dict[str, Any]:
+        from seyran.secrets_vault import get_secrets_status  # noqa: PLC0415
+
+        return {"keys": get_secrets_status(app.state.seyran_home)}
+
+    @app.post("/api/secrets", dependencies=[Depends(require_auth)])
+    def api_save_secret(req: SecretUpdateRequest) -> dict[str, Any]:
+        from seyran.secrets_vault import get_secrets_status, save_secret  # noqa: PLC0415
+
+        try:
+            save_secret(req.key, req.value, home=app.state.seyran_home)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        append_audit_event(
+            "secret_updated",
+            {"key": req.key.strip().upper(), "cleared": not bool(req.value.strip())},
+            home=app.state.seyran_home,
+        )
+        return {"ok": True, "keys": get_secrets_status(app.state.seyran_home)}
 
     @app.get("/api/whatsapp/bridge/status", dependencies=[Depends(require_auth)])
     def api_wa_bridge_status() -> dict[str, Any]:

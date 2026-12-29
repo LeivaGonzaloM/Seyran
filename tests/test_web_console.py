@@ -139,3 +139,28 @@ def test_web_console_security_and_api_flows(tmp_path: Path, monkeypatch) -> None
     up_hist = client.get("/api/history?session_id=up_s1", headers=headers).json()["messages"]
     assert up_hist[0]["attachment_name"] == "notes.txt"
     assert up_hist[0]["attachment_url"] == up_json["attachment_url"]
+
+    # Local credentials vault API never echoes raw secret values
+    fake_key = "dummy-secret-never-echo-987654"
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    res_sec_save = client.post(
+        "/api/secrets",
+        headers=headers,
+        json={"key": "OPENROUTER_API_KEY", "value": fake_key},
+    )
+    assert res_sec_save.status_code == 200
+    assert fake_key not in res_sec_save.text
+    res_sec_get = client.get("/api/secrets", headers=headers)
+    assert res_sec_get.status_code == 200
+    assert fake_key not in res_sec_get.text
+    by_key = {item["key"]: item["configured"] for item in res_sec_get.json()["keys"]}
+    assert by_key["OPENROUTER_API_KEY"] is True
+    # Clean up test value from process env
+    res_sec_clear = client.post(
+        "/api/secrets",
+        headers=headers,
+        json={"key": "OPENROUTER_API_KEY", "value": ""},
+    )
+    assert res_sec_clear.status_code == 200
+    by_key_after = {item["key"]: item["configured"] for item in res_sec_clear.json()["keys"]}
+    assert by_key_after["OPENROUTER_API_KEY"] is False

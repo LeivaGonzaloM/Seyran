@@ -138,6 +138,7 @@ def chat_completion(
             "model": selected_model,
             "messages": full_messages,
             "stream": False,
+            "keep_alive": "30m",
             "options": {"num_ctx": runtime.context_length},
         }
         resp = http.post(f"{host}/api/chat", json=payload, timeout=timeout)
