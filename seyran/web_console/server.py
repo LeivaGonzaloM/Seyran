@@ -480,6 +480,29 @@ def create_app(
                 "models": ollama.models,
                 "error": ollama.error,
             },
+            "online_engine": (
+                f"Ollama ({ollama.models[0]})"
+                if ollama.reachable and ollama.models
+                else next(
+                    (
+                        f"{p.name}"
+                        for p in providers
+                        if p.available
+                        and p.name
+                        in {"openrouter", "claude-cli", "opencode", "gemini-cli", "gemini-api"}
+                    ),
+                    "Sin motor",
+                )
+            ),
+            "always_online": bool(
+                (ollama.reachable and ollama.models)
+                or any(
+                    p.available
+                    and p.name
+                    in {"openrouter", "claude-cli", "opencode", "gemini-cli", "gemini-api"}
+                    for p in providers
+                )
+            ),
             "audit_recent": read_audit_events(limit=8, home=h),
         }
 
@@ -543,36 +566,68 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         reply = chat_completion(messages, identity=identity, runtime=runtime)
-        if not reply.ok:
-            # Optional free-tier cloud fallback only when OPENROUTER_API_KEY is configured.
-            from integrations.openrouter import chat_openrouter, is_configured  # noqa: PLC0415
-            from seyran.router.orchestrator import OPENROUTER_FREE_MODELS  # noqa: PLC0415
-
-            if is_configured():
-                or_reply = chat_openrouter(messages, model=OPENROUTER_FREE_MODELS[0])
-                if or_reply.ok:
-                    append_message(
-                        req.session_id,
-                        "assistant",
-                        or_reply.content,
-                        model=or_reply.model,
-                        home=h,
-                    )
-                    return {
-                        "ok": True,
-                        "content": or_reply.content,
-                        "model": or_reply.model,
-                        "host": "openrouter-free",
-                        "web_hits": web_hits,
-                        "error": None,
-                        "session_id": req.session_id,
-                    }
-
         if reply.ok:
             append_message(req.session_id, "assistant", reply.content, model=reply.model, home=h)
+            return {
+                "ok": True,
+                "content": reply.content,
+                "model": reply.model,
+                "host": reply.host,
+                "web_hits": web_hits,
+                "error": None,
+                "session_id": req.session_id,
+            }
+
+        # Always-online fallback chain: OpenRouter (:free) -> Claude -> OpenCode -> Gemini CLI
+        from integrations.opencode import run_opencode_prompt  # noqa: PLC0415
+        from integrations.openrouter import chat_openrouter, is_configured  # noqa: PLC0415
+        from integrations.providers import run_claude_cli, run_gemini_cli  # noqa: PLC0415
+        from seyran.router.orchestrator import OPENROUTER_FREE_MODELS  # noqa: PLC0415
+
+        if is_configured():
+            or_reply = chat_openrouter(messages, model=OPENROUTER_FREE_MODELS[0])
+            if or_reply.ok:
+                append_message(
+                    req.session_id,
+                    "assistant",
+                    or_reply.content,
+                    model=or_reply.model,
+                    home=h,
+                )
+                return {
+                    "ok": True,
+                    "content": or_reply.content,
+                    "model": or_reply.model,
+                    "host": "openrouter-free",
+                    "web_hits": web_hits,
+                    "error": None,
+                    "session_id": req.session_id,
+                }
+
+        cli_prompt = (
+            f"Instrucciones de sistema: {render_system_prompt(identity)}\n\nUsuario: {user_prompt}"
+        )
+        for label, runner in (
+            ("claude-cli", run_claude_cli),
+            ("opencode", run_opencode_prompt),
+            ("gemini-cli", run_gemini_cli),
+        ):
+            ok_cli, out_cli = runner(cli_prompt, timeout=90.0)
+            if ok_cli and out_cli:
+                append_message(req.session_id, "assistant", out_cli, model=label, home=h)
+                return {
+                    "ok": True,
+                    "content": out_cli,
+                    "model": label,
+                    "host": "local-cli-fallback",
+                    "web_hits": web_hits,
+                    "error": None,
+                    "session_id": req.session_id,
+                }
+
         return {
-            "ok": reply.ok,
-            "content": reply.content,
+            "ok": False,
+            "content": "",
             "model": reply.model,
             "host": reply.host,
             "web_hits": web_hits,

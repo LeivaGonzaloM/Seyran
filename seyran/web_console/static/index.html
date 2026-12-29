@@ -23,47 +23,104 @@
       --warn: #e5b84b;
       --err: #e86b6b;
       --radius: 14px;
-      --glass: rgba(18, 17, 22, 0.54);
-      --glass-strong: rgba(20, 19, 25, 0.68);
-      --specular: inset 0 1px 0 rgba(255, 240, 200, 0.16), inset 0 -1px 0 rgba(212, 175, 55, 0.08);
-      --stage-bg: rgba(8, 8, 11, 0.24);
-      --input-bg: rgba(10, 10, 14, 0.58);
-      --grid-line: rgba(212, 175, 55, 0.032);
+      --glass: rgba(22, 20, 28, 0.34);
+      --glass-strong: rgba(24, 22, 30, 0.48);
+      --specular: inset 0 1px 0 rgba(255, 244, 210, 0.24), inset 0 -1px 0 rgba(212, 175, 55, 0.14), inset 0 0 24px rgba(255, 232, 170, 0.04);
+      --stage-bg: rgba(8, 8, 12, 0.14);
+      --input-bg: rgba(12, 12, 18, 0.42);
+      --grid-line: rgba(212, 175, 55, 0.036);
     }
     html[data-theme="light"] {
       color-scheme: light;
       --obsidian: #f6f2e9;
       --surface: #efe9db;
-      --panel: rgba(255, 255, 255, 0.62);
-      --panel-2: rgba(250, 246, 236, 0.72);
+      --panel: rgba(255, 255, 255, 0.46);
+      --panel-2: rgba(250, 246, 236, 0.56);
       --gold: #a87f1d;
       --gold-bright: #8a6410;
       --gold-dim: rgba(168, 127, 29, 0.25);
-      --gold-glow: rgba(168, 127, 29, 0.12);
-      --border: rgba(168, 127, 29, 0.26);
+      --gold-glow: rgba(168, 127, 29, 0.14);
+      --border: rgba(168, 127, 29, 0.28);
       --border-soft: rgba(40, 32, 18, 0.10);
       --text: #1c1812;
       --muted: #6e6350;
       --ok: #1f8a5b;
       --warn: #a0700a;
       --err: #b83737;
-      --glass: rgba(255, 252, 245, 0.58);
-      --glass-strong: rgba(255, 252, 245, 0.74);
-      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 -1px 0 rgba(168, 127, 29, 0.10);
-      --stage-bg: rgba(246, 242, 233, 0.32);
-      --input-bg: rgba(255, 255, 255, 0.72);
-      --grid-line: rgba(168, 127, 29, 0.075);
+      --glass: rgba(255, 253, 247, 0.42);
+      --glass-strong: rgba(255, 253, 247, 0.58);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(168, 127, 29, 0.14), inset 0 0 20px rgba(255, 255, 255, 0.35);
+      --stage-bg: rgba(246, 242, 233, 0.22);
+      --input-bg: rgba(255, 255, 255, 0.55);
+      --grid-line: rgba(168, 127, 29, 0.08);
     }
     /* Apple Liquid Glass refinement */
-    .nav-rail, .telemetry-rail, .topbar, .card, .metric-card, .bubble, form.composer, .login-box, .call-card {
-      backdrop-filter: blur(32px) saturate(190%);
-      -webkit-backdrop-filter: blur(32px) saturate(190%);
-      box-shadow: var(--specular), 0 12px 36px rgba(0, 0, 0, 0.28);
+    .nav-rail, .telemetry-rail, .topbar, .card, .metric-card, .bubble, form.composer, .login-box, .call-card, .channel-switch {
+      backdrop-filter: blur(44px) saturate(210%) brightness(1.06);
+      -webkit-backdrop-filter: blur(44px) saturate(210%) brightness(1.06);
+      box-shadow: var(--specular), 0 16px 44px rgba(0, 0, 0, 0.30);
     }
-    .card { background: var(--glass-strong); border-radius: 18px; }
-    .metric-card { background: var(--glass); border-radius: 16px; }
-    .bubble { background: var(--glass-strong); border-radius: 18px; }
-    form.composer { background: var(--glass-strong); border-radius: 22px; }
+    .card { background: var(--glass-strong); border-radius: 20px; border: 1px solid rgba(255, 236, 180, 0.18); }
+    .metric-card { background: var(--glass); border-radius: 18px; border: 1px solid rgba(255, 236, 180, 0.14); }
+    .bubble { background: var(--glass-strong); border-radius: 20px; border: 1px solid rgba(255, 236, 180, 0.14); }
+    form.composer { background: var(--glass-strong); border-radius: 26px; border: 1px solid rgba(255, 236, 180, 0.24); }
+    /* Idle & active button animations */
+    @keyframes btnIdleGlow {
+      0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 250, 225, 0.35), 0 0 14px rgba(212, 175, 55, 0.22); }
+      50% { box-shadow: inset 0 1px 0 rgba(255, 250, 225, 0.55), 0 0 24px rgba(242, 212, 121, 0.42); }
+    }
+    @keyframes btnSheen {
+      0% { transform: translateX(-140%) skewX(-20deg); }
+      60%, 100% { transform: translateX(220%) skewX(-20deg); }
+    }
+    @keyframes btnSpin {
+      to { transform: rotate(360deg); }
+    }
+    button.gold, button.ghost, button.icon-btn, button.danger, .nav-btn, .quick-pill, .channel-tab {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+    }
+    button.gold {
+      animation: btnIdleGlow 3.6s ease-in-out infinite;
+    }
+    button.gold::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 42%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+      transform: translateX(-140%) skewX(-20deg);
+      animation: btnSheen 4.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    button.gold:hover, button.ghost:hover, button.icon-btn:hover, .quick-pill:hover {
+      transform: translateY(-1.5px) scale(1.02);
+    }
+    button.gold:active, button.ghost:active, button.icon-btn:active, button.danger:active, .nav-btn:active {
+      transform: translateY(0.5px) scale(0.97);
+    }
+    button.is-busy {
+      pointer-events: none;
+      opacity: 0.88;
+      padding-right: 34px !important;
+    }
+    button.is-busy::before {
+      content: "";
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      width: 13px;
+      height: 13px;
+      margin-top: -6.5px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      animation: btnSpin 0.7s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button.gold, button.gold::after, button.is-busy::before { animation: none; }
+    }
     .audio-player {
       margin-top: 8px;
       width: 240px;
@@ -710,7 +767,7 @@
       </div>
 
       <nav class="nav-list">
-        <button class="nav-btn active" data-view="chat"><span class="nav-dot"></span>Conversar</button>
+        <button class="nav-btn active" data-view="chat"><span class="nav-dot"></span>Chat</button>
         <button class="nav-btn" data-view="orchestrator"><span class="nav-dot"></span>Orquestador</button>
         <button class="nav-btn" data-view="memory"><span class="nav-dot"></span>Memoria</button>
         <button class="nav-btn" data-view="skills"><span class="nav-dot"></span>Skills</button>
@@ -738,7 +795,7 @@
       <header class="topbar">
         <div class="topbar-left">
           <button class="icon-btn" type="button" id="toggleLeftBtn" title="Ocultar/mostrar menú">◧</button>
-          <span class="topbar-title" id="viewTitle">Conversar</span>
+          <span class="topbar-title" id="viewTitle">Chat</span>
           <div class="channel-switch" id="channelSwitch">
             <button type="button" class="channel-tab active" data-channel="console">Consola</button>
             <button type="button" class="channel-tab" data-channel="whatsapp">WhatsApp en vivo</button>
@@ -1146,7 +1203,7 @@
     });
 
     const VIEW_TITLES = {
-      chat: "Conversar",
+      chat: "Chat",
       orchestrator: "Orquestador",
       memory: "Memoria",
       skills: "Skills",
@@ -1229,37 +1286,51 @@
       } catch (_) {}
     }
 
+    // Helper to animate buttons while executing an async action
+    async function withBusyButton(btn, fn) {
+      if (!btn) return fn();
+      btn.classList.add("is-busy");
+      try {
+        return await fn();
+      } finally {
+        btn.classList.remove("is-busy");
+      }
+    }
+
     document.getElementById("orchestraForm").addEventListener("submit", async e => {
       e.preventDefault();
+      const btn = e.submitter || e.target.querySelector('button[type="submit"]');
       const task = document.getElementById("orchTaskInput").value.trim();
       const area = document.getElementById("orchAreaSelect").value;
       if (!task) return;
       const out = document.getElementById("orchResults");
       out.textContent = "Ejecutando en orquesta…";
-      try {
-        const res = await api("/api/orchestrate", {
-          method: "POST",
-          body: JSON.stringify({ task, area, include_web: USE_LIVE_WEB }),
-        });
-        out.replaceChildren();
-        res.steps.forEach(st => {
-          const item = document.createElement("div");
-          item.className = "card";
-          item.style.padding = "12px";
-          const h = document.createElement("div");
-          h.style.fontWeight = "600";
-          h.style.color = st.ok ? "var(--ok)" : "var(--warn)";
-          h.textContent = `${st.engine_id} (${st.area}) — ${st.ok ? "OK" : "ERROR"}`;
-          const b = document.createElement("div");
-          b.style.whiteSpace = "pre-wrap";
-          b.style.fontSize = "12.5px";
-          b.textContent = st.output || st.error || "";
-          item.append(h, b);
-          out.appendChild(item);
-        });
-      } catch (err) {
-        out.textContent = err.message;
-      }
+      await withBusyButton(btn, async () => {
+        try {
+          const res = await api("/api/orchestrate", {
+            method: "POST",
+            body: JSON.stringify({ task, area, include_web: USE_LIVE_WEB }),
+          });
+          out.replaceChildren();
+          res.steps.forEach(st => {
+            const item = document.createElement("div");
+            item.className = "card";
+            item.style.padding = "12px";
+            const h = document.createElement("div");
+            h.style.fontWeight = "600";
+            h.style.color = st.ok ? "var(--ok)" : "var(--warn)";
+            h.textContent = `${st.engine_id} (${st.area}) — ${st.ok ? "OK" : "ERROR"}`;
+            const b = document.createElement("div");
+            b.style.whiteSpace = "pre-wrap";
+            b.style.fontSize = "12.5px";
+            b.textContent = st.output || st.error || "";
+            item.append(h, b);
+            out.appendChild(item);
+          });
+        } catch (err) {
+          out.textContent = err.message;
+        }
+      });
     });
 
     async function pollWaBridge() {
@@ -1392,14 +1463,16 @@
       setAvatarElement(document.getElementById("editUserAvatar"), "user", data.avatars.user, uName);
 
       const badge = document.getElementById("ollamaBadge");
-      badge.className = "pill " + (data.ollama.reachable ? "ok" : "warn");
+      const isOnline = Boolean(data.always_online || (data.ollama.reachable && data.ollama.models.length));
+      badge.className = "pill " + (isOnline ? "ok" : "warn");
       badge.replaceChildren();
       const dot = document.createElement("span");
       dot.className = "status-dot";
       badge.appendChild(dot);
-      badge.appendChild(document.createTextNode(
-        data.ollama.reachable ? `Ollama (${data.ollama.models.length} modelos)` : "Ollama offline"
-      ));
+      const engineLabel = data.online_engine && data.online_engine !== "Sin motor"
+        ? `En línea · ${data.online_engine}`
+        : (data.ollama.reachable ? `Ollama (${data.ollama.models.length} modelos)` : "Sin motor activo");
+      badge.appendChild(document.createTextNode(engineLabel));
 
       // Telemetry
       const usedRam = Math.max(0, data.hardware.ram_total_gb - data.hardware.ram_available_gb);
@@ -1625,39 +1698,42 @@
 
     document.getElementById("chatForm").addEventListener("submit", async e => {
       e.preventDefault();
+      const btn = e.submitter || e.target.querySelector('button[type="submit"]');
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
       if (!text) return;
       input.value = "";
-      if (CURRENT_CHANNEL === "whatsapp") {
+      await withBusyButton(btn, async () => {
+        if (CURRENT_CHANNEL === "whatsapp") {
+          try {
+            await api("/api/whatsapp/send", {
+              method: "POST",
+              body: JSON.stringify({ message: text }),
+            });
+            await loadWhatsAppFeed();
+          } catch (err) {
+            appendBubble("assistant", err.message, "WhatsApp", true);
+          }
+          return;
+        }
+        appendBubble("user", text, "Tú");
         try {
-          await api("/api/whatsapp/send", {
+          const res = await api("/api/chat", {
             method: "POST",
-            body: JSON.stringify({ message: text }),
+            body: JSON.stringify({ message: text, session_id: CURRENT_SESSION, use_web: USE_LIVE_WEB }),
           });
-          await loadWhatsAppFeed();
+          if (res.ok) {
+            const sources = (res.web_hits && res.web_hits.length)
+              ? "\n\nFuentes web:\n" + res.web_hits.map(h => `• ${h.title}: ${h.url}`).join("\n")
+              : "";
+            appendBubble("assistant", res.content + sources, res.web_hits && res.web_hits.length ? `${res.model} · web` : res.model);
+          } else {
+            appendBubble("assistant", res.error || "Error al consultar motor.", "Aviso", true);
+          }
         } catch (err) {
-          appendBubble("assistant", err.message, "WhatsApp", true);
+          appendBubble("assistant", err.message, "Error", true);
         }
-        return;
-      }
-      appendBubble("user", text, "Tú");
-      try {
-        const res = await api("/api/chat", {
-          method: "POST",
-          body: JSON.stringify({ message: text, session_id: CURRENT_SESSION, use_web: USE_LIVE_WEB }),
-        });
-        if (res.ok) {
-          const sources = (res.web_hits && res.web_hits.length)
-            ? "\n\nFuentes web:\n" + res.web_hits.map(h => `• ${h.title}: ${h.url}`).join("\n")
-            : "";
-          appendBubble("assistant", res.content + sources, res.web_hits && res.web_hits.length ? `${res.model} · web` : res.model);
-        } else {
-          appendBubble("assistant", res.error || "Error al consultar modelo local.", "Aviso", true);
-        }
-      } catch (err) {
-        appendBubble("assistant", err.message, "Error", true);
-      }
+      });
     });
 
     document.getElementById("clearChatBtn").addEventListener("click", async () => {
