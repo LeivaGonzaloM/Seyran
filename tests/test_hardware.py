@@ -88,3 +88,12 @@ def test_apply_tuning_persists_runtime(tmp_path: Path) -> None:
     runtime = load_runtime(tmp_path)
     assert runtime.hardware_profile == "balanced-16gb"
     assert runtime.context_length == 4096
+
+
+def test_recommend_ollama_tag_matches_resources() -> None:
+    from seyran.hardware.ollama_bootstrap import recommend_ollama_tag  # noqa: PLC0415
+
+    assert recommend_ollama_tag(_fake_report(ram_gb=8.0)) == "qwen2.5:3b"
+    assert recommend_ollama_tag(_fake_report(ram_gb=16.0, free_disk_gb=8.0)) == "qwen2.5:3b"
+    assert recommend_ollama_tag(_fake_report(ram_gb=16.0, free_disk_gb=100.0)) == "qwen2.5:7b"
+    assert recommend_ollama_tag(_fake_report(ram_gb=32.0, free_disk_gb=100.0)) == "qwen2.5:14b"

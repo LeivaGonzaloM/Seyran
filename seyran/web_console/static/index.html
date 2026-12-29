@@ -725,6 +725,21 @@
 </head>
 <body>
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
+  <!-- WhatsApp QR Modal -->
+  <div class="call-overlay" id="waModal">
+    <div class="call-card" style="max-width:460px;">
+      <div style="font-size:18px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--gold-bright);">Vincular WhatsApp</div>
+      <div class="pill warn" id="waModalStatus"><span class="status-dot"></span>stopped</div>
+      <div class="muted" id="waModalHint">Escanea este QR desde tu celular (WhatsApp → Dispositivos vinculados → Vincular dispositivo).</div>
+      <pre id="waModalQr" style="display:none; background:#ffffff; color:#000000; padding:16px; border-radius:16px; font-size:9px; line-height:9px; overflow:auto; max-width:100%; font-family:monospace;"></pre>
+      <div class="muted" id="waModalErr" style="color:var(--warn);"></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+        <button class="ghost" type="button" id="waOpenBrowserBtn">Abrir WhatsApp Web</button>
+        <button class="danger" type="button" id="waModalStopBtn">Detener</button>
+        <button class="gold" type="button" id="waModalCloseBtn">Cerrar</button>
+      </div>
+    </div>
+  </div>
   <!-- Live Voice Call Overlay -->
   <div class="call-overlay" id="callOverlay">
     <div class="call-card">
@@ -1336,23 +1351,43 @@
     async function pollWaBridge() {
       try {
         const st = await api("/api/whatsapp/bridge/status");
-        document.getElementById("waBridgeStatus").textContent = st.status;
+        const statusText = st.status || "stopped";
+        document.getElementById("waBridgeStatus").textContent = statusText;
         document.getElementById("waBridgeErr").textContent = st.last_error || "";
+
+        const mStatus = document.getElementById("waModalStatus");
+        if (mStatus) {
+          mStatus.className = "pill " + (statusText === "connected" ? "ok" : "warn");
+          mStatus.replaceChildren();
+          const d = document.createElement("span");
+          d.className = "status-dot";
+          mStatus.append(d, document.createTextNode(statusText));
+        }
+        const mErr = document.getElementById("waModalErr");
+        if (mErr) mErr.textContent = st.last_error || "";
+
         const qrBox = document.getElementById("waQrBox");
-        if (st.qr_ascii && st.status === "qr_ready") {
+        const mQr = document.getElementById("waModalQr");
+        if (st.qr_ascii && statusText === "qr_ready") {
           qrBox.style.display = "block";
           qrBox.textContent = st.qr_ascii;
-        } else if (st.status === "connected") {
+          if (mQr) { mQr.style.display = "block"; mQr.textContent = st.qr_ascii; }
+        } else if (statusText === "connected") {
           qrBox.style.display = "none";
+          if (mQr) mQr.style.display = "none";
+          const hint = document.getElementById("waModalHint");
+          if (hint) hint.textContent = "WhatsApp vinculado y escuchando tu número Maestro.";
         }
       } catch (_) {}
     }
 
     document.getElementById("waStartBridgeBtn").addEventListener("click", async () => {
+      document.getElementById("waModal").classList.add("visible");
       document.getElementById("waBridgeStatus").textContent = "iniciando / instalando puente…";
+      document.getElementById("waModalHint").textContent = "Iniciando puente Baileys y generando QR real…";
       await api("/api/whatsapp/bridge/start", { method: "POST" });
       if (WA_BRIDGE_TIMER) clearInterval(WA_BRIDGE_TIMER);
-      WA_BRIDGE_TIMER = setInterval(pollWaBridge, 2500);
+      WA_BRIDGE_TIMER = setInterval(pollWaBridge, 2000);
       pollWaBridge();
     });
 
@@ -1360,6 +1395,17 @@
       await api("/api/whatsapp/bridge/stop", { method: "POST" });
       if (WA_BRIDGE_TIMER) { clearInterval(WA_BRIDGE_TIMER); WA_BRIDGE_TIMER = null; }
       pollWaBridge();
+    });
+    document.getElementById("waModalStopBtn").addEventListener("click", async () => {
+      await api("/api/whatsapp/bridge/stop", { method: "POST" });
+      if (WA_BRIDGE_TIMER) { clearInterval(WA_BRIDGE_TIMER); WA_BRIDGE_TIMER = null; }
+      pollWaBridge();
+    });
+    document.getElementById("waModalCloseBtn").addEventListener("click", () => {
+      document.getElementById("waModal").classList.remove("visible");
+    });
+    document.getElementById("waOpenBrowserBtn").addEventListener("click", async () => {
+      await api("/api/whatsapp/open-web", { method: "POST" });
     });
 
     function switchView(name) {

@@ -566,6 +566,12 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         reply = chat_completion(messages, identity=identity, runtime=runtime)
+        if not reply.ok and not check_ollama(runtime.ollama_host, timeout=1.0).reachable:
+            from seyran.hardware.ollama_bootstrap import OLLAMA_BOOTSTRAPPER  # noqa: PLC0415
+
+            if OLLAMA_BOOTSTRAPPER.ensure_running(runtime.ollama_host, wait_seconds=5.0):
+                reply = chat_completion(messages, identity=identity, runtime=runtime)
+
         if reply.ok:
             append_message(req.session_id, "assistant", reply.content, model=reply.model, home=h)
             return {
@@ -1069,6 +1075,31 @@ def create_app(
             ],
         }
 
+    @app.get("/api/ollama/status", dependencies=[Depends(require_auth)])
+    def api_ollama_status() -> dict[str, Any]:
+        from seyran.hardware.ollama_bootstrap import OLLAMA_BOOTSTRAPPER  # noqa: PLC0415
+
+        runtime = load_runtime(app.state.seyran_home)
+        return OLLAMA_BOOTSTRAPPER.status(runtime.ollama_host)
+
+    @app.post("/api/ollama/bootstrap", dependencies=[Depends(require_auth)])
+    def api_ollama_bootstrap() -> dict[str, Any]:
+        from seyran.hardware.ollama_bootstrap import OLLAMA_BOOTSTRAPPER  # noqa: PLC0415
+
+        runtime = load_runtime(app.state.seyran_home)
+        return OLLAMA_BOOTSTRAPPER.ensure_async(
+            runtime.ollama_host,
+            home=app.state.seyran_home,
+        )
+
+    @app.post("/api/whatsapp/open-web", dependencies=[Depends(require_auth)])
+    def api_wa_open_web() -> dict[str, Any]:
+        try:
+            webbrowser.open("https://web.whatsapp.com/")
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        return {"ok": True, "url": "https://web.whatsapp.com/"}
+
     @app.get("/api/whatsapp/bridge/status", dependencies=[Depends(require_auth)])
     def api_wa_bridge_status() -> dict[str, Any]:
         from integrations.whatsapp.bridge_runner import BRIDGE_MANAGER  # noqa: PLC0415
@@ -1103,6 +1134,14 @@ def run_console(
     url_host = f"[{safe_host}]" if ":" in safe_host else safe_host
     url = f"http://{url_host}:{chosen_port}/"
     app = create_app(home=home)
+    # Auto-start local Ollama (and pull a hardware-sized model if empty) in background.
+    try:
+        from seyran.hardware.ollama_bootstrap import OLLAMA_BOOTSTRAPPER  # noqa: PLC0415
+
+        rt = load_runtime(home)
+        OLLAMA_BOOTSTRAPPER.ensure_async(rt.ollama_host, home=home)
+    except Exception:
+        pass
     print(f"Seyran Web Console disponible en: {url}")
     print("Solo accesible en localhost (127.0.0.1). Presiona Ctrl+C para detener.")
     if open_browser:
