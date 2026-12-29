@@ -24,6 +24,9 @@ class HistoryEntry:
     timestamp: str
     model: str = ""
     audio_file: str = ""
+    attachment_file: str = ""
+    attachment_name: str = ""
+    attachment_mime: str = ""
 
 
 def validate_session_id(session_id: str) -> str:
@@ -50,6 +53,9 @@ def append_message(
     *,
     model: str = "",
     audio_file: str = "",
+    attachment_file: str = "",
+    attachment_name: str = "",
+    attachment_mime: str = "",
     home: Path | None = None,
 ) -> HistoryEntry:
     """Append a single message to a local JSONL session file."""
@@ -61,6 +67,9 @@ def append_message(
         timestamp=datetime.now(timezone.utc).isoformat(),
         model=model,
         audio_file=audio_file,
+        attachment_file=attachment_file,
+        attachment_name=attachment_name,
+        attachment_mime=attachment_mime,
     )
     path = _session_path(session_id, home=home)
     with path.open("a", encoding="utf-8") as fh:
@@ -99,6 +108,9 @@ def load_messages(
                     timestamp=str(raw.get("timestamp", "")),
                     model=str(raw.get("model", "")),
                     audio_file=str(raw.get("audio_file", "")),
+                    attachment_file=str(raw.get("attachment_file", "")),
+                    attachment_name=str(raw.get("attachment_name", "")),
+                    attachment_mime=str(raw.get("attachment_mime", "")),
                 )
             )
     if limit is not None and limit > 0:

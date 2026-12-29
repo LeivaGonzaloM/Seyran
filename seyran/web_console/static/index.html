@@ -762,13 +762,18 @@
     <div class="call-card" style="max-width:460px;">
       <div style="font-size:18px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--gold-bright);">Vincular WhatsApp</div>
       <div class="pill warn" id="waModalStatus"><span class="status-dot"></span>stopped</div>
-      <div class="muted" id="waModalHint">Escanea este QR desde tu celular (WhatsApp → Dispositivos vinculados → Vincular dispositivo).</div>
+      <div id="waModalLoading" style="display:none; align-items:center; gap:10px; color:var(--gold-bright); font-size:12.5px;">
+        <span style="width:16px; height:16px; border:2px solid var(--gold-bright); border-top-color:transparent; border-radius:50%; display:inline-block; animation:btnSpin 0.7s linear infinite;"></span>
+        <span id="waModalLoadingText">Preparando sesión segura de WhatsApp…</span>
+      </div>
+      <div class="muted" id="waModalHint">Genera y escanea el QR <strong>aquí mismo</strong> (WhatsApp → Dispositivos vinculados → Vincular dispositivo) para que Seyran detecte la conexión al instante.</div>
       <pre id="waModalQr" style="display:none; background:#ffffff; color:#000000; padding:16px; border-radius:16px; font-size:9px; line-height:9px; overflow:auto; max-width:100%; font-family:monospace;"></pre>
       <div class="muted" id="waModalErr" style="color:var(--warn);"></div>
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
-        <button class="ghost" type="button" id="waOpenBrowserBtn">Abrir WhatsApp Web</button>
+        <button class="gold" type="button" id="waModalGenBtn">Generar / Refrescar QR</button>
+        <button class="ghost" type="button" id="waOpenBrowserBtn" title="Abre una pestaña independiente; no sincroniza con el puente Baileys">Abrir WhatsApp Web</button>
         <button class="danger" type="button" id="waModalStopBtn">Detener</button>
-        <button class="gold" type="button" id="waModalCloseBtn">Cerrar</button>
+        <button class="ghost" type="button" id="waModalCloseBtn">Cerrar</button>
       </div>
     </div>
   </div>
@@ -864,8 +869,16 @@
       <section class="view active" id="view-chat">
         <div class="messages" id="messages"></div>
         <div class="composer-wrap">
+          <div id="attachPreview" style="display:none; margin-bottom:8px; align-items:center; gap:8px; font-size:12px;">
+            <span class="pill" id="attachName"></span>
+            <button class="icon-btn" type="button" id="attachClearBtn" title="Quitar adjunto">✕</button>
+          </div>
           <form class="composer" id="chatForm">
+            <label class="icon-btn" title="Adjuntar foto o archivo" style="cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+              📎<input type="file" id="attachInput" hidden />
+            </label>
             <button class="icon-btn rec-btn" type="button" id="recordBtn" title="Grabar nota de voz">🎤</button>
+            <button class="icon-btn" type="button" id="composerCallBtn" title="Llamada en vivo dentro del chat">📞</button>
             <button class="icon-btn" type="button" id="webToggleBtn" title="Activar/desactivar búsqueda web en tiempo real" style="border-color:var(--gold); background:var(--gold-glow);">🌐</button>
             <textarea id="chatInput" placeholder="Habla con tu agente local… (Enter para enviar)"></textarea>
             <span class="muted" id="recTimer" style="display:none; font-size:11.5px; white-space:nowrap;">0:00</span>
@@ -1162,6 +1175,16 @@
       if (window.innerWidth <= 1120) telRailEl.classList.toggle("drawer-open");
       else appShell.classList.toggle("hide-right");
     });
+    // Auto-close sidebars on narrow viewports when tapping/clicking inside the chat/stage
+    document.querySelector(".stage").addEventListener("pointerdown", e => {
+      if (e.target.closest("#toggleLeftBtn") || e.target.closest("#toggleRightBtn")) return;
+      if (window.innerWidth <= 760 && navRailEl && navRailEl.classList.contains("drawer-open")) {
+        navRailEl.classList.remove("drawer-open");
+      }
+      if (window.innerWidth <= 1120 && telRailEl && telRailEl.classList.contains("drawer-open")) {
+        telRailEl.classList.remove("drawer-open");
+      }
+    });
     document.getElementById("zenBtn").addEventListener("click", () => {
       const bothHidden = appShell.classList.contains("hide-left") && appShell.classList.contains("hide-right");
       appShell.classList.toggle("hide-left", !bothHidden);
@@ -1423,30 +1446,48 @@
         const mErr = document.getElementById("waModalErr");
         if (mErr) mErr.textContent = st.last_error || "";
 
+        const mLoad = document.getElementById("waModalLoading");
+        const mLoadTxt = document.getElementById("waModalLoadingText");
+        if (mLoad) {
+          const busy = statusText === "starting" || statusText === "installing";
+          mLoad.style.display = busy ? "inline-flex" : "none";
+          if (mLoadTxt) {
+            mLoadTxt.textContent = statusText === "installing"
+              ? "Instalando/compilando puente Baileys (primera vez)…"
+              : "Iniciando puente y esperando QR…";
+          }
+        }
+
         const qrBox = document.getElementById("waQrBox");
         const mQr = document.getElementById("waModalQr");
         if (st.qr_ascii && statusText === "qr_ready") {
           qrBox.style.display = "block";
           qrBox.textContent = st.qr_ascii;
           if (mQr) { mQr.style.display = "block"; mQr.textContent = st.qr_ascii; }
+          const hint = document.getElementById("waModalHint");
+          if (hint) hint.textContent = "QR listo. Escanéalo desde tu celular y espera el OK automático.";
         } else if (statusText === "connected") {
           qrBox.style.display = "none";
           if (mQr) mQr.style.display = "none";
           const hint = document.getElementById("waModalHint");
-          if (hint) hint.textContent = "WhatsApp vinculado y escuchando tu número Maestro.";
+          if (hint) hint.textContent = "✓ ¡Conectado! Sesión guardada y escuchando tu número Maestro.";
         }
       } catch (_) {}
     }
 
-    document.getElementById("waStartBridgeBtn").addEventListener("click", async () => {
+    async function startWaPairing() {
       document.getElementById("waModal").classList.add("visible");
-      document.getElementById("waBridgeStatus").textContent = "iniciando / instalando puente…";
-      document.getElementById("waModalHint").textContent = "Iniciando puente Baileys y generando QR real…";
+      document.getElementById("waBridgeStatus").textContent = "iniciando…";
+      const mLoad = document.getElementById("waModalLoading");
+      if (mLoad) mLoad.style.display = "inline-flex";
       await api("/api/whatsapp/bridge/start", { method: "POST" });
       if (WA_BRIDGE_TIMER) clearInterval(WA_BRIDGE_TIMER);
-      WA_BRIDGE_TIMER = setInterval(pollWaBridge, 2000);
+      WA_BRIDGE_TIMER = setInterval(pollWaBridge, 1000);
       pollWaBridge();
-    });
+    }
+
+    document.getElementById("waStartBridgeBtn").addEventListener("click", startWaPairing);
+    document.getElementById("waModalGenBtn").addEventListener("click", startWaPairing);
 
     document.getElementById("waStopBridgeBtn").addEventListener("click", async () => {
       await api("/api/whatsapp/bridge/stop", { method: "POST" });
@@ -1538,7 +1579,7 @@
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
 
-    function appendBubble(role, content, meta = "", isError = false, audioUrl = "") {
+    function appendBubble(role, content, meta = "", isError = false, audioUrl = "", attachUrl = "", attachName = "", attachMime = "") {
       const box = document.getElementById("messages");
       const hero = box.querySelector(".empty-hero");
       if (hero) hero.remove();
@@ -1561,6 +1602,24 @@
         m.className = "msg-meta";
         m.textContent = meta;
         bubble.appendChild(m);
+      }
+      if (attachUrl) {
+        if (attachMime && attachMime.startsWith("image/")) {
+          const img = document.createElement("img");
+          img.src = attachUrl;
+          img.alt = attachName || "Imagen adjunta";
+          img.style.cssText = "max-width:260px; width:100%; border-radius:12px; margin-bottom:8px; display:block; border:1px solid var(--border);";
+          bubble.appendChild(img);
+        } else {
+          const link = document.createElement("a");
+          link.href = attachUrl;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.className = "pill";
+          link.style.cssText = "margin-bottom:8px; text-decoration:none;";
+          link.textContent = `📎 ${attachName || "Archivo adjunto"}`;
+          bubble.appendChild(link);
+        }
       }
       const body = document.createElement("div");
       body.textContent = content;
@@ -1774,7 +1833,16 @@
         return;
       }
       data.messages.forEach(m => {
-        appendBubble(m.role, m.content, m.model ? `${m.role} · ${m.model}` : m.role, false, m.audio_url || "");
+        appendBubble(
+          m.role,
+          m.content,
+          m.model ? `${m.role} · ${m.model}` : m.role,
+          false,
+          m.audio_url || "",
+          m.attachment_url || "",
+          m.attachment_name || "",
+          m.attachment_mime || ""
+        );
       });
     }
 
@@ -1859,14 +1927,54 @@
       }
     });
 
+    let PENDING_FILE = null;
+    const attachInput = document.getElementById("attachInput");
+    const attachPreview = document.getElementById("attachPreview");
+    const attachName = document.getElementById("attachName");
+    attachInput.addEventListener("change", () => {
+      PENDING_FILE = (attachInput.files && attachInput.files[0]) || null;
+      if (PENDING_FILE) {
+        attachName.textContent = `📎 ${PENDING_FILE.name}`;
+        attachPreview.style.display = "inline-flex";
+      } else {
+        attachPreview.style.display = "none";
+      }
+    });
+    document.getElementById("attachClearBtn").addEventListener("click", () => {
+      PENDING_FILE = null;
+      attachInput.value = "";
+      attachPreview.style.display = "none";
+    });
+    document.getElementById("composerCallBtn").addEventListener("click", () => {
+      document.getElementById("liveCallBtn").click();
+    });
+
     document.getElementById("chatForm").addEventListener("submit", async e => {
       e.preventDefault();
       const btn = e.submitter || e.target.querySelector('button[type="submit"]');
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
-      if (!text) return;
+      if (!text && !PENDING_FILE) return;
       input.value = "";
       await withBusyButton(btn, async () => {
+        if (PENDING_FILE) {
+          const fd = new FormData();
+          fd.append("file", PENDING_FILE);
+          fd.append("session_id", CURRENT_SESSION);
+          fd.append("message", text);
+          PENDING_FILE = null;
+          attachInput.value = "";
+          attachPreview.style.display = "none";
+          try {
+            const res = await api("/api/chat/upload", { method: "POST", body: fd });
+            appendBubble("user", res.user_text, "Tú · adjunto", false, "", res.attachment_url, res.attachment_name, res.attachment_mime);
+            if (res.ok && res.reply_text) appendBubble("assistant", res.reply_text, res.model);
+            else if (res.error) appendBubble("assistant", res.error, "Aviso", true);
+          } catch (err) {
+            appendBubble("assistant", err.message, "Error", true);
+          }
+          return;
+        }
         if (CURRENT_CHANNEL === "whatsapp") {
           try {
             await api("/api/whatsapp/send", {

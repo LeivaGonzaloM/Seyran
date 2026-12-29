@@ -124,3 +124,18 @@ def test_web_console_security_and_api_flows(tmp_path: Path, monkeypatch) -> None
     res_tune = client.post("/api/tune", headers=headers, json={"apply": True})
     assert res_tune.status_code == 200
     assert res_tune.json()["applied"] is True
+
+    # Attachment upload & replay inside chat history
+    res_up = client.post(
+        "/api/chat/upload",
+        headers=headers,
+        data={"session_id": "up_s1", "message": "Analiza este archivo"},
+        files={"file": ("notes.txt", b"contenido de prueba", "text/plain")},
+    )
+    assert res_up.status_code == 200
+    up_json = res_up.json()
+    assert up_json["ok"] is True
+    assert client.get(up_json["attachment_url"], headers=headers).status_code == 200
+    up_hist = client.get("/api/history?session_id=up_s1", headers=headers).json()["messages"]
+    assert up_hist[0]["attachment_name"] == "notes.txt"
+    assert up_hist[0]["attachment_url"] == up_json["attachment_url"]

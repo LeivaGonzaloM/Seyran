@@ -92,6 +92,10 @@ def get_audio_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "audio"
 
 
+def get_uploads_dir(home: Path | None = None) -> Path:
+    return (home or get_seyran_home()) / "uploads"
+
+
 def get_secrets_dir(home: Path | None = None) -> Path:
     return (home or get_seyran_home()) / "secrets"
 
