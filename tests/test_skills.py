@@ -73,3 +73,26 @@ def test_cli_skills_commands(tmp_path: Path, monkeypatch) -> None:
     res_idx = runner.invoke(cli, ["skills", "index"])
     assert res_idx.exit_code == 0
     assert "anthropic-cybersecurity-skills" in res_idx.output
+
+
+def test_github_resource_validation_and_listing(tmp_path: Path) -> None:
+    from seyran.skills import install_github_resource, list_installed_resources  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match="URL inválida"):
+        install_github_resource("http://evil.example.com/repo", home=tmp_path)
+
+    with pytest.raises(ValueError, match="URL inválida"):
+        install_github_resource("not-a-url", home=tmp_path)
+
+    # Create a mock installed skill directory and MCP directory
+    sk = tmp_path / "skills" / "installed" / "demo-skill"
+    sk.mkdir(parents=True)
+    (sk / "SKILL.md").write_text("# Demo", encoding="utf-8")
+    mcp = tmp_path / "skills" / "mcp" / "demo-mcp"
+    mcp.mkdir(parents=True)
+    (mcp / "package.json").write_text("{}", encoding="utf-8")
+
+    items = list_installed_resources(home=tmp_path)
+    by_id = {item["id"]: item for item in items}
+    assert by_id["demo-skill"]["has_skill_md"] is True
+    assert by_id["demo-mcp"]["has_package_json"] is True

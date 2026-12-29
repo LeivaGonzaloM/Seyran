@@ -186,6 +186,78 @@ def install_skill_from_lock(
     return dest
 
 
+_GITHUB_REPO_RE = re.compile(
+    r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+)
+
+
+def install_github_resource(
+    repo_url: str,
+    *,
+    kind: str = "skill",
+    home: Path | None = None,
+) -> dict[str, object]:
+    """Validate and shallow-clone an external GitHub skill or MCP app outside the repo."""
+    import subprocess  # noqa: PLC0415
+
+    cleaned = repo_url.strip()
+    match = _GITHUB_REPO_RE.match(cleaned)
+    if not match:
+        raise ValueError(
+            "URL inválida. Usa un repositorio HTTPS de GitHub: https://github.com/usuario/repo"
+        )
+    owner, repo = match.group(1), match.group(2)
+    norm_kind = "mcp" if kind.strip().lower() == "mcp" else "skill"
+    subdir = "mcp" if norm_kind == "mcp" else "installed"
+    dest = get_skills_install_dir(home) / subdir / repo
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists():
+        subprocess.run(
+            ["git", "clone", "--depth", "1", f"https://github.com/{owner}/{repo}.git", str(dest)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    has_skill_md = (dest / "SKILL.md").is_file() or any(dest.glob("skills/*/SKILL.md"))
+    has_package_json = (dest / "package.json").is_file()
+    has_pyproject = (dest / "pyproject.toml").is_file()
+    return {
+        "id": repo,
+        "owner": owner,
+        "kind": norm_kind,
+        "repo": f"https://github.com/{owner}/{repo}",
+        "path": str(dest),
+        "has_skill_md": has_skill_md,
+        "has_package_json": has_package_json,
+        "has_pyproject": has_pyproject,
+    }
+
+
+def list_installed_resources(*, home: Path | None = None) -> list[dict[str, object]]:
+    """List installed skills and MCP apps under SEYRAN_HOME/skills/."""
+    base = get_skills_install_dir(home)
+    items: list[dict[str, object]] = []
+    for norm_kind, subdir in (("skill", "installed"), ("mcp", "mcp")):
+        root = base / subdir
+        if not root.is_dir():
+            continue
+        for child in sorted(root.iterdir()):
+            if not child.is_dir():
+                continue
+            items.append(
+                {
+                    "id": child.name,
+                    "kind": norm_kind,
+                    "path": str(child),
+                    "has_skill_md": (child / "SKILL.md").is_file()
+                    or any(child.glob("skills/*/SKILL.md")),
+                    "has_package_json": (child / "package.json").is_file(),
+                    "has_pyproject": (child / "pyproject.toml").is_file(),
+                }
+            )
+    return items
+
+
 def load_skill_markdown(skill_file: Path, *, max_chars: int = 16000) -> tuple[dict[str, str], str]:
     """Load SKILL.md on demand with frontmatter metadata and bounded body size."""
     raw = skill_file.read_text(encoding="utf-8")

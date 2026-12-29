@@ -168,6 +168,11 @@ class WhatsAppSendRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
 
 
+class GitHubInstallRequest(BaseModel):
+    repo_url: str = Field(..., min_length=12, max_length=240)
+    kind: str = Field(default="skill", pattern=r"^(skill|mcp)$")
+
+
 class MemoryCreateRequest(BaseModel):
     content: str = Field(..., min_length=1, max_length=4000)
     tags: list[str] = Field(default_factory=list)
@@ -1099,6 +1104,33 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
         return {"ok": True, "url": "https://web.whatsapp.com/"}
+
+    @app.get("/api/skills/installed", dependencies=[Depends(require_auth)])
+    def api_skills_installed() -> dict[str, Any]:
+        from seyran.skills import list_installed_resources  # noqa: PLC0415
+
+        return {"items": list_installed_resources(home=app.state.seyran_home)}
+
+    @app.post("/api/skills/install-github", dependencies=[Depends(require_auth)])
+    def api_skills_install_github(req: GitHubInstallRequest) -> dict[str, Any]:
+        from seyran.skills import install_github_resource  # noqa: PLC0415
+
+        try:
+            item = install_github_resource(
+                req.repo_url,
+                kind=req.kind,
+                home=app.state.seyran_home,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"No se pudo instalar: {exc}") from exc
+        append_audit_event(
+            "github_resource_installed",
+            {"id": item["id"], "kind": item["kind"], "repo": item["repo"]},
+            home=app.state.seyran_home,
+        )
+        return {"ok": True, "item": item}
 
     @app.get("/api/whatsapp/bridge/status", dependencies=[Depends(require_auth)])
     def api_wa_bridge_status() -> dict[str, Any]:
