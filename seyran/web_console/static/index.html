@@ -219,6 +219,253 @@
       cursor: pointer;
     }
     .live-desk-toggle:hover { background: rgba(217, 181, 67, 0.14); }
+    /* Corner Live Companion (bottom-right) */
+    .corner-companion {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 60;
+      width: 176px;
+      border-radius: 20px;
+      background: var(--glass-strong);
+      border: 1px solid rgba(56, 214, 210, 0.36);
+      backdrop-filter: blur(36px) saturate(200%);
+      -webkit-backdrop-filter: blur(36px) saturate(200%);
+      box-shadow: var(--specular), 0 0 28px rgba(56, 214, 210, 0.16), 0 16px 40px rgba(0, 0, 0, 0.45);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      transition: width 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+    }
+    .corner-companion.is-working {
+      border-color: rgba(247, 223, 143, 0.8);
+      box-shadow: var(--specular), 0 0 32px rgba(217, 181, 67, 0.34), 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+    .corner-companion.is-collapsed {
+      width: auto;
+      padding: 6px 10px;
+      border-radius: 999px;
+      flex-direction: row;
+    }
+    .corner-companion.is-collapsed .cc-body,
+    .corner-companion.is-collapsed .cc-actions,
+    .corner-companion.is-collapsed .cc-cam-wrap { display: none; }
+    .cc-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .cc-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      white-space: nowrap;
+    }
+    .cc-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38d6d2;
+      box-shadow: 0 0 9px #38d6d2;
+    }
+    .corner-companion.is-working .cc-pill .dot {
+      background: #f7df8f;
+      box-shadow: 0 0 10px #f7df8f;
+      animation: dotPulse 0.8s ease-in-out infinite;
+    }
+    .cc-body {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      padding: 3px;
+      background: linear-gradient(135deg, #38d6d2, #d9b543 60%, #38d6d2);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: ccAlive 3.8s ease-in-out infinite;
+    }
+    .corner-companion.is-working .cc-body {
+      animation: ccWorking 1.4s ease-in-out infinite;
+    }
+    .cc-body img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: top center;
+      background: #0d1216;
+      display: block;
+    }
+    .cc-fallback-icon {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 40%, #1d3a3c, #0a0c10);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #38d6d2;
+      font-weight: 800;
+      font-size: 36px;
+    }
+    .cc-status-text {
+      font-size: 10.5px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.25;
+    }
+    .corner-companion.is-working .cc-status-text { color: var(--gold-bright); }
+    .cc-actions {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .cc-btn {
+      border: 1px solid rgba(217, 181, 67, 0.34);
+      background: rgba(20, 18, 14, 0.55);
+      color: var(--gold-bright);
+      border-radius: 9px;
+      padding: 4px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cc-btn:hover { background: rgba(217, 181, 67, 0.2); }
+    .cc-btn.cam-on {
+      border-color: rgba(56, 214, 210, 0.85);
+      color: #7ef7f4;
+      background: rgba(56, 214, 210, 0.16);
+    }
+    .cc-cam-wrap {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 214, 210, 0.45);
+      background: #000;
+      display: none;
+    }
+    .cc-cam-wrap.visible { display: block; }
+    .cc-cam-wrap video { width: 100%; height: 78px; object-fit: cover; display: block; transform: scaleX(-1); }
+    @keyframes ccAlive {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(1.2deg); }
+    }
+    @keyframes ccWorking {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-3px) scale(1.03); }
+    }
+    @media (max-width: 760px) {
+      .corner-companion { right: 10px; bottom: 86px; width: 146px; }
+      .cc-body { width: 84px; height: 84px; }
+    }
+    /* Fullscreen Interactive Pixel Agents Office */
+    .office-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(5, 6, 8, 0.88);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      display: none;
+      flex-direction: column;
+      padding: 14px;
+      gap: 12px;
+    }
+    .office-overlay.visible { display: flex; }
+    .office-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--glass-strong);
+      border: 1px solid rgba(217, 181, 67, 0.34);
+    }
+    .office-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+    .office-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 12px;
+    }
+    .office-canvas-wrap {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 214, 210, 0.35);
+      background: #0b0d12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 280px;
+    }
+    #pixelOfficeCanvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      display: block;
+    }
+    .office-inspector {
+      border-radius: 18px;
+      background: var(--glass-strong);
+      border: 1px solid rgba(217, 181, 67, 0.28);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .office-agent-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      border: 1px solid rgba(217, 181, 67, 0.16);
+      background: rgba(12, 12, 16, 0.45);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .office-agent-chip:hover, .office-agent-chip.selected {
+      border-color: rgba(56, 214, 210, 0.72);
+      background: rgba(56, 214, 210, 0.10);
+    }
+    .office-cam-box {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 214, 210, 0.45);
+      background: #000;
+      display: none;
+    }
+    .office-cam-box.visible { display: block; }
+    .office-cam-box video { width: 100%; height: 140px; object-fit: cover; display: block; transform: scaleX(-1); }
+    @media (max-width: 920px) {
+      .office-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 240px; }
+    }
     @keyframes dotPulse {
       0%, 100% { transform: scale(1); opacity: 0.8; }
       50% { transform: scale(1.45); opacity: 1; }
@@ -1381,7 +1628,10 @@
       <div class="metric-card live-desk-card" id="liveDeskCard">
         <div class="live-desk-head">
           <span class="live-desk-badge"><span class="dot"></span><span id="liveDeskStateLabel">En línea</span></span>
-          <button class="live-desk-toggle" type="button" id="previewDeskBtn" title="Alternar vista de escritorio">Vista trabajando</button>
+          <div style="display:flex; gap:4px;">
+            <button class="live-desk-toggle" type="button" id="previewDeskBtn" title="Alternar vista de escritorio">Escritorio</button>
+            <button class="live-desk-toggle" type="button" id="openOfficeFromRailBtn" title="Abrir Oficina Pixel en pantalla completa">Oficina</button>
+          </div>
         </div>
         <div class="live-desk-stage" aria-label="Avatar animado de Seyran en vivo">
           <svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg">
@@ -1532,6 +1782,64 @@
       <div class="section-label" style="margin-top:6px;">Auditoría Reciente</div>
       <div id="auditFeed" class="muted">Sin eventos recientes.</div>
     </aside>
+  </div>
+
+  <!-- Corner Live Animated Companion (local avatar + explicit camera permission) -->
+  <div class="corner-companion" id="cornerCompanion" aria-label="Compañera visual en vivo de Seyran">
+    <div class="cc-top">
+      <span class="cc-pill"><span class="dot"></span><span id="ccStateLabel">Seyran</span></span>
+      <button class="cc-btn" type="button" id="toggleCornerBtn" title="Minimizar/expandir" style="padding:2px 6px;">−</button>
+    </div>
+    <div class="cc-body" id="ccAvatarBtn" title="Clic para abrir la Oficina Pixel en pantalla completa">
+      <img id="ccAvatarImg" alt="Seyran" style="display:none;"/>
+      <div class="cc-fallback-icon" id="ccAvatarFallback">S</div>
+    </div>
+    <div class="cc-status-text" id="ccStatusText">En línea · Lista</div>
+    <div class="cc-cam-wrap" id="ccCamWrap">
+      <video id="ccCamVideo" autoplay playsinline muted></video>
+    </div>
+    <div class="cc-actions">
+      <button class="cc-btn" type="button" id="openOfficeBtn">Oficina ↗</button>
+      <button class="cc-btn" type="button" id="camAuthBtn">Cámara</button>
+    </div>
+  </div>
+
+  <!-- Fullscreen Interactive Pixel Agents Office (inspired by pixel-agents-hq/pixel-agents, MIT) -->
+  <div class="office-overlay" id="pixelOfficeModal" aria-label="Oficina Pixel de Agentes">
+    <div class="office-topbar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="office-title">Oficina Pixel · Seyran Orquestador</span>
+        <span class="pill" id="officeSummaryPill"><span class="status-dot"></span>8 escritorios</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button class="ghost" type="button" id="officeSimBtn">Simular actividad</button>
+        <button class="ghost" type="button" id="officeCamBtn">Autorizar cámara</button>
+        <button class="gold" type="button" id="officeCloseBtn">Salir de pantalla completa</button>
+      </div>
+    </div>
+    <div class="office-grid">
+      <div class="office-canvas-wrap">
+        <canvas id="pixelOfficeCanvas" width="960" height="540"></canvas>
+      </div>
+      <aside class="office-inspector">
+        <div class="section-label">Agente seleccionado</div>
+        <div id="officeSelectedInfo" class="card" style="padding:10px; font-size:12px;">
+          Haz clic en cualquier escritorio para ver su estado o hablarle directamente.
+        </div>
+        <form id="officePromptForm" style="display:grid; gap:6px;">
+          <input id="officePromptInput" placeholder="Enviar orden directa a este agente…" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:12px;" />
+          <button class="gold" type="submit" style="font-size:12px; padding:7px 10px;">Enviar orden al agente</button>
+        </form>
+        <div class="office-cam-box" id="officeCamBox">
+          <video id="officeCamVideo" autoplay playsinline muted></video>
+        </div>
+        <div class="section-label" style="margin-top:4px;">Escritorios activos</div>
+        <div id="officeAgentList" style="display:grid; gap:5px;"></div>
+        <div class="muted" style="font-size:10.5px; margin-top:auto;">
+          Inspirado en <code>pixel-agents-hq/pixel-agents</code> (MIT). La cámara es 100% local en tu navegador y requiere tu autorización explícita.
+        </div>
+      </aside>
+    </div>
   </div>
 
   <script>
@@ -2928,6 +3236,356 @@
         startCallListening();
       }
     });
+
+    // ===== Corner Companion + Explicit Camera Auth + Fullscreen Pixel Agents Office =====
+    const cornerEl = document.getElementById("cornerCompanion");
+    const ccAvatarImg = document.getElementById("ccAvatarImg");
+    const ccAvatarFallback = document.getElementById("ccAvatarFallback");
+    const ccStatusText = document.getElementById("ccStatusText");
+    const ccStateLabel = document.getElementById("ccStateLabel");
+    const officeModalEl = document.getElementById("pixelOfficeModal");
+    const officeCanvas = document.getElementById("pixelOfficeCanvas");
+    const officeCtx = officeCanvas ? officeCanvas.getContext("2d") : null;
+    const officeAgentListEl = document.getElementById("officeAgentList");
+    const officeSelectedInfoEl = document.getElementById("officeSelectedInfo");
+    const officeSummaryPillEl = document.getElementById("officeSummaryPill");
+    let OFFICE_SIM = false;
+    let OFFICE_SELECTED_ID = "seyran";
+    let OFFICE_RAF = null;
+    let OFFICE_TICK = 0;
+    let CAM_STREAM = null;
+
+    function syncCornerAvatar() {
+      const name = (STATE && STATE.identity && STATE.identity.agent_name) || "Seyran";
+      if (ccStateLabel) ccStateLabel.textContent = name;
+      const hasAgentAvatar = STATE && STATE.avatars && STATE.avatars.agent;
+      if (hasAgentAvatar && ccAvatarImg) {
+        const src = `/api/avatar/agent?v=${AVATAR_VER}`;
+        if (ccAvatarImg.getAttribute("src") !== src) ccAvatarImg.setAttribute("src", src);
+        ccAvatarImg.style.display = "block";
+        if (ccAvatarFallback) ccAvatarFallback.style.display = "none";
+      } else if (ccAvatarImg) {
+        ccAvatarImg.style.display = "none";
+        if (ccAvatarFallback) {
+          ccAvatarFallback.style.display = "flex";
+          ccAvatarFallback.textContent = (name[0] || "S").toUpperCase();
+        }
+      }
+      const busy = IN_FLIGHT_CHAT > 0;
+      if (cornerEl) cornerEl.classList.toggle("is-working", busy || PREVIEW_DESK_WORKING);
+      if (ccStatusText) {
+        ccStatusText.textContent = busy
+          ? `${LAST_WORK_LABEL || "Trabajando"} (${IN_FLIGHT_CHAT})`
+          : (PREVIEW_DESK_WORKING ? "En escritorio · Vista previa" : "En línea · Lista");
+      }
+    }
+
+    document.getElementById("toggleCornerBtn").addEventListener("click", () => {
+      const collapsed = cornerEl.classList.toggle("is-collapsed");
+      document.getElementById("toggleCornerBtn").textContent = collapsed ? "+" : "−";
+    });
+    document.getElementById("ccAvatarBtn").addEventListener("click", () => openPixelOffice());
+    document.getElementById("openOfficeBtn").addEventListener("click", () => openPixelOffice());
+    const openOfficeFromRailBtn = document.getElementById("openOfficeFromRailBtn");
+    if (openOfficeFromRailBtn) openOfficeFromRailBtn.addEventListener("click", () => openPixelOffice());
+
+    // Explicit opt-in browser camera authorization (local preview only, instant revoke)
+    async function toggleCameraAuthorization() {
+      const ccBtn = document.getElementById("camAuthBtn");
+      const offBtn = document.getElementById("officeCamBtn");
+      const ccWrap = document.getElementById("ccCamWrap");
+      const offWrap = document.getElementById("officeCamBox");
+      const ccVid = document.getElementById("ccCamVideo");
+      const offVid = document.getElementById("officeCamVideo");
+      if (CAM_STREAM) {
+        CAM_STREAM.getTracks().forEach(t => t.stop());
+        CAM_STREAM = null;
+        if (ccVid) ccVid.srcObject = null;
+        if (offVid) offVid.srcObject = null;
+        if (ccWrap) ccWrap.classList.remove("visible");
+        if (offWrap) offWrap.classList.remove("visible");
+        if (ccBtn) { ccBtn.textContent = "Cámara"; ccBtn.classList.remove("cam-on"); }
+        if (offBtn) offBtn.textContent = "Autorizar cámara";
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Este navegador no soporta acceso a cámara.");
+        return;
+      }
+      const ok = confirm(
+        "¿Autorizas a Seyran a activar tu cámara localmente en este navegador?\n\n" +
+        "El video permanece 100% local en tu equipo y puedes revocar el permiso en cualquier momento."
+      );
+      if (!ok) return;
+      try {
+        CAM_STREAM = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false });
+        if (ccVid) ccVid.srcObject = CAM_STREAM;
+        if (offVid) offVid.srcObject = CAM_STREAM;
+        if (ccWrap) ccWrap.classList.add("visible");
+        if (offWrap) offWrap.classList.add("visible");
+        if (ccBtn) { ccBtn.textContent = "Apagar cám."; ccBtn.classList.add("cam-on"); }
+        if (offBtn) offBtn.textContent = "Revocar cámara";
+      } catch (err) {
+        alert("No se pudo acceder a la cámara: " + (err && err.message ? err.message : "permiso denegado"));
+      }
+    }
+    document.getElementById("camAuthBtn").addEventListener("click", toggleCameraAuthorization);
+    document.getElementById("officeCamBtn").addEventListener("click", toggleCameraAuthorization);
+
+    function getOfficeAgents() {
+      const name = (STATE && STATE.identity && STATE.identity.agent_name) || "Seyran";
+      const ollamaOk = Boolean(STATE && STATE.ollama && STATE.ollama.reachable);
+      const conns = (STATE && STATE.connectors) || {};
+      const waConnected = Boolean(STATE && STATE.whatsapp && STATE.whatsapp.bridge_status === "connected");
+      const busy = IN_FLIGHT_CHAT > 0 || OFFICE_SIM || PREVIEW_DESK_WORKING;
+      return [
+        { id: "seyran", name, role: "Orquestadora principal (J.A.R.V.I.S.)", color: "#38d6d2", hair: "#38d6d2", twintails: true, x: 480, y: 240, active: true, working: busy, area: "auto", bubble: busy ? (LAST_WORK_LABEL || "Orquestando…") : "En línea" },
+        { id: "ollama", name: "Ollama Local", role: (STATE && STATE.runtime && STATE.runtime.model) || "qwen2.5:7b", color: "#d9b543", hair: "#d9b543", x: 185, y: 170, active: ollamaOk, working: busy && ollamaOk, area: "auto", bubble: ollamaOk ? "Inferencia local" : "En espera" },
+        { id: "web", name: "Web / Clima", role: "ddgs + Open-Meteo en vivo", color: "#5cd6ff", hair: "#2b90c4", x: 775, y: 170, active: USE_LIVE_WEB, working: (busy && USE_LIVE_WEB), area: "auto", bubble: USE_LIVE_WEB ? "Investigando" : "Desactivado" },
+        { id: "openrouter", name: "OpenRouter", role: "Modelos :free en la nube", color: "#4ade80", hair: "#16a34a", x: 165, y: 365, active: Boolean(conns.openrouter_enabled), working: OFFICE_SIM || (busy && Boolean(conns.openrouter_enabled)), area: "web", bubble: conns.openrouter_enabled ? "Listo" : "Off" },
+        { id: "claude", name: "Claude", role: "Arquitectura y revisión", color: "#c084fc", hair: "#7e22ce", x: 375, y: 405, active: Boolean(conns.claude_enabled), working: OFFICE_SIM || (busy && Boolean(conns.claude_enabled)), area: "arch", bubble: conns.claude_enabled ? "Listo" : "Off" },
+        { id: "opencode", name: "OpenCode", role: "Código y proyectos", color: "#60a5fa", hair: "#2563eb", x: 585, y: 405, active: Boolean(conns.opencode_enabled), working: OFFICE_SIM || (busy && Boolean(conns.opencode_enabled)), area: "code", bubble: conns.opencode_enabled ? "Listo" : "Off" },
+        { id: "gemini", name: "Gemini", role: "Investigación y multimodal", color: "#f472b6", hair: "#db2777", x: 795, y: 365, active: Boolean(conns.gemini_enabled || conns.gemini_cli_enabled), working: OFFICE_SIM || (busy && Boolean(conns.gemini_enabled || conns.gemini_cli_enabled)), area: "gemini", bubble: (conns.gemini_enabled || conns.gemini_cli_enabled) ? "Listo" : "Off" },
+        { id: "whatsapp", name: "WhatsApp", role: "Puente doble número", color: "#22c55e", hair: "#15803d", x: 480, y: 105, active: waConnected, working: OFFICE_SIM || waConnected, area: "auto", bubble: waConnected ? "Conectado" : "Sin vincular" },
+      ];
+    }
+
+    function drawPixelRect(ctx, x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function drawPixelDeskAgent(ctx, ag, tick, isSelected) {
+      const x = ag.x;
+      const y = ag.y;
+      const bob = ag.working ? Math.sin(tick * 0.22 + x) * 1.6 : Math.sin(tick * 0.06 + x) * 1;
+      const deskColor = isSelected ? "#38d6d2" : (ag.working ? "#d9b543" : "#4b5563");
+
+      // Rug / selection halo
+      ctx.fillStyle = isSelected ? "rgba(56,214,210,0.22)" : (ag.working ? "rgba(217,181,67,0.16)" : "rgba(255,255,255,0.03)");
+      ctx.beginPath();
+      ctx.ellipse(x, y + 26, ag.twintails ? 68 : 54, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Desk surface (pixel style)
+      drawPixelRect(ctx, x - 44, y - 4, 88, 22, "#1c1f29");
+      drawPixelRect(ctx, x - 46, y - 6, 92, 4, deskColor);
+      drawPixelRect(ctx, x - 38, y + 18, 6, 18, "#14161e");
+      drawPixelRect(ctx, x + 32, y + 18, 6, 18, "#14161e");
+
+      // Glowing monitor(s) on desk
+      drawPixelRect(ctx, x - 20, y - 28, 40, 22, "#0d1117");
+      drawPixelRect(ctx, x - 18, y - 26, 36, 18, ag.working ? ag.color : (ag.active ? "#1f2937" : "#111318"));
+      if (ag.working) {
+        const lx = ((tick * 1.5) % 24);
+        drawPixelRect(ctx, x - 14, y - 22, 12 + (lx % 10), 2, "#fff");
+        drawPixelRect(ctx, x - 14, y - 17, 22 - (lx % 8), 2, "rgba(255,255,255,0.85)");
+        drawPixelRect(ctx, x - 14, y - 12, 16, 2, "rgba(15,23,42,0.7)");
+      }
+      drawPixelRect(ctx, x - 4, y - 6, 8, 4, "#374151");
+
+      // Pixel character behind desk
+      const cy = y - 40 + bob;
+      if (ag.twintails) {
+        // Signature long turquoise twintails waving gently
+        const sway = Math.sin(tick * 0.14) * 3;
+        drawPixelRect(ctx, x - 22 + sway * 0.4, cy - 2, 8, 28, ag.hair);
+        drawPixelRect(ctx, x + 14 - sway * 0.4, cy - 2, 8, 28, ag.hair);
+        drawPixelRect(ctx, x - 25 + sway * 0.8, cy + 16, 6, 16, "#22b8b4");
+        drawPixelRect(ctx, x + 19 - sway * 0.8, cy + 16, 6, 16, "#22b8b4");
+      }
+      // Body / outfit
+      drawPixelRect(ctx, x - 11, cy + 16, 22, 18, ag.twintails ? "#f1f5f9" : "#1f2937");
+      drawPixelRect(ctx, x - 3, cy + 18, 6, 12, ag.color); // tie / core accent
+      // Head
+      drawPixelRect(ctx, x - 11, cy - 2, 22, 18, "#f3d7c3");
+      // Hair top
+      drawPixelRect(ctx, x - 13, cy - 8, 26, 9, ag.hair);
+      drawPixelRect(ctx, x - 12, cy - 2, 4, 8, ag.hair);
+      drawPixelRect(ctx, x + 8, cy - 2, 4, 8, ag.hair);
+      // Eyes (blinking)
+      const blinking = (tick % 160) > 152;
+      drawPixelRect(ctx, x - 6, cy + 6, 3, blinking ? 1 : 4, "#0f172a");
+      drawPixelRect(ctx, x + 3, cy + 6, 3, blinking ? 1 : 4, "#0f172a");
+      // Typing hands tapping desk
+      if (ag.working) {
+        const handL = (Math.floor(tick / 5) % 2) * 3;
+        const handR = ((Math.floor(tick / 5) + 1) % 2) * 3;
+        drawPixelRect(ctx, x - 10, y - 5 - handL, 5, 5, "#f3d7c3");
+        drawPixelRect(ctx, x + 5, y - 5 - handR, 5, 5, "#f3d7c3");
+      }
+
+      // Nameplate
+      ctx.font = "bold 11px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = isSelected ? "#7ef7f4" : "#f8fafc";
+      ctx.fillText(ag.name, x, y + 48);
+
+      // Floating status bubble
+      const bText = ag.bubble;
+      const bw = Math.max(54, ctx.measureText(bText).width + 14);
+      const by = cy - 28;
+      ctx.fillStyle = ag.working ? "rgba(15, 20, 28, 0.92)" : "rgba(15, 20, 28, 0.72)";
+      ctx.strokeStyle = ag.working ? ag.color : "rgba(148,163,184,0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(x - bw / 2, by, bw, 18);
+      ctx.strokeRect(x - bw / 2, by, bw, 18);
+      ctx.font = "10px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillStyle = ag.working ? ag.color : "#cbd5e1";
+      ctx.fillText(bText, x, by + 12);
+    }
+
+    function renderOfficeInspector(agents) {
+      if (!officeAgentListEl || !officeSelectedInfoEl) return;
+      const activeCount = agents.filter(a => a.working).length;
+      if (officeSummaryPillEl) {
+        officeSummaryPillEl.textContent = `${activeCount}/${agents.length} trabajando`;
+      }
+      const sel = agents.find(a => a.id === OFFICE_SELECTED_ID) || agents[0];
+      officeSelectedInfoEl.textContent = "";
+      const title = document.createElement("div");
+      title.style.cssText = "font-weight:700; color:var(--gold-bright); font-size:13.5px;";
+      title.textContent = `${sel.name} · ${sel.working ? "Trabajando" : (sel.active ? "En línea" : "En espera")}`;
+      const role = document.createElement("div");
+      role.className = "muted";
+      role.style.marginTop = "4px";
+      role.textContent = sel.role;
+      officeSelectedInfoEl.appendChild(title);
+      officeSelectedInfoEl.appendChild(role);
+
+      officeAgentListEl.textContent = "";
+      agents.forEach(a => {
+        const chip = document.createElement("div");
+        chip.className = "office-agent-chip" + (a.id === OFFICE_SELECTED_ID ? " selected" : "");
+        const left = document.createElement("span");
+        left.textContent = a.name;
+        const right = document.createElement("span");
+        right.style.cssText = `color:${a.working ? a.color : "var(--muted)"}; font-size:10.5px;`;
+        right.textContent = a.working ? "Activo" : (a.active ? "Listo" : "Off");
+        chip.appendChild(left);
+        chip.appendChild(right);
+        chip.addEventListener("click", () => {
+          OFFICE_SELECTED_ID = a.id;
+          renderOfficeInspector(getOfficeAgents());
+        });
+        officeAgentListEl.appendChild(chip);
+      });
+    }
+
+    function drawPixelOfficeFrame() {
+      if (!officeCtx || !officeModalEl.classList.contains("visible")) return;
+      OFFICE_TICK += 1;
+      const w = officeCanvas.width;
+      const h = officeCanvas.height;
+      // Floor grid (obsidian + subtle gold/teal futuristic tiles)
+      officeCtx.fillStyle = "#0b0e14";
+      officeCtx.fillRect(0, 0, w, h);
+      for (let gx = 0; gx < w; gx += 32) {
+        for (let gy = 0; gy < h; gy += 32) {
+          officeCtx.fillStyle = ((gx + gy) / 32) % 2 === 0 ? "#10141d" : "#0d1119";
+          officeCtx.fillRect(gx, gy, 31, 31);
+        }
+      }
+      // Office perimeter wall & glowing trim
+      officeCtx.fillStyle = "#161b26";
+      officeCtx.fillRect(0, 0, w, 44);
+      officeCtx.fillStyle = "#d9b543";
+      officeCtx.fillRect(0, 44, w, 2);
+
+      // Server rack with blinking LEDs on top-left
+      drawPixelRect(officeCtx, 36, 12, 34, 62, "#1c2230");
+      for (let i = 0; i < 4; i++) {
+        const on = ((OFFICE_TICK >> 3) + i) % 3 === 0;
+        drawPixelRect(officeCtx, 42, 22 + i * 12, 6, 4, on ? "#38d6d2" : "#1e293b");
+        drawPixelRect(officeCtx, 52, 22 + i * 12, 12, 4, on ? "#d9b543" : "#1e293b");
+      }
+      // Pixel plants
+      [[900, 32], [88, 490], [880, 490]].forEach(([px, py]) => {
+        drawPixelRect(officeCtx, px - 8, py, 16, 14, "#7c4a2d");
+        drawPixelRect(officeCtx, px - 12, py - 14, 24, 14, "#15803d");
+        drawPixelRect(officeCtx, px - 6, py - 22, 12, 10, "#22c55e");
+      });
+
+      const agents = getOfficeAgents();
+      agents.forEach(ag => drawPixelDeskAgent(officeCtx, ag, OFFICE_TICK, ag.id === OFFICE_SELECTED_ID));
+      OFFICE_RAF = requestAnimationFrame(drawPixelOfficeFrame);
+    }
+
+    function openPixelOffice() {
+      officeModalEl.classList.add("visible");
+      renderOfficeInspector(getOfficeAgents());
+      if (OFFICE_RAF) cancelAnimationFrame(OFFICE_RAF);
+      drawPixelOfficeFrame();
+    }
+    function closePixelOffice() {
+      officeModalEl.classList.remove("visible");
+      if (OFFICE_RAF) {
+        cancelAnimationFrame(OFFICE_RAF);
+        OFFICE_RAF = null;
+      }
+    }
+    document.getElementById("officeCloseBtn").addEventListener("click", closePixelOffice);
+    document.getElementById("officeSimBtn").addEventListener("click", () => {
+      OFFICE_SIM = !OFFICE_SIM;
+      document.getElementById("officeSimBtn").textContent = OFFICE_SIM ? "Detener simulación" : "Simular actividad";
+      renderOfficeInspector(getOfficeAgents());
+    });
+    if (officeCanvas) {
+      officeCanvas.addEventListener("click", e => {
+        const rect = officeCanvas.getBoundingClientRect();
+        const sx = (e.clientX - rect.left) * (officeCanvas.width / rect.width);
+        const sy = (e.clientY - rect.top) * (officeCanvas.height / rect.height);
+        const agents = getOfficeAgents();
+        const hit = agents.find(a => Math.hypot(a.x - sx, a.y - sy) < 62);
+        if (hit) {
+          OFFICE_SELECTED_ID = hit.id;
+          renderOfficeInspector(agents);
+        }
+      });
+    }
+    document.getElementById("officePromptForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const input = document.getElementById("officePromptInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      const sel = getOfficeAgents().find(a => a.id === OFFICE_SELECTED_ID) || getOfficeAgents()[0];
+      closePixelOffice();
+      appendBubble("user", `[Oficina → ${sel.name}] ${text}`, "Tú");
+      const thinking = appendThinkingBubble(`${sel.name} trabajando`);
+      IN_FLIGHT_CHAT += 1;
+      updateComposerWorking(`${sel.name} trabajando`);
+      try {
+        const res = await api("/api/chat", {
+          method: "POST",
+          body: JSON.stringify({ message: text, session_id: CURRENT_SESSION, use_web: USE_LIVE_WEB }),
+        });
+        thinking.remove();
+        if (res.ok) appendBubble("assistant", res.content, `${res.model} · ${sel.name}`);
+        else appendBubble("assistant", res.error || "Error al ejecutar orden.", "Aviso", true);
+      } catch (err) {
+        thinking.remove();
+        appendBubble("assistant", err.message, "Error", true);
+      } finally {
+        IN_FLIGHT_CHAT = Math.max(0, IN_FLIGHT_CHAT - 1);
+        updateComposerWorking();
+      }
+    });
+
+    // Keep corner companion synced with composer working state
+    const _origUpdateComposerWorking = updateComposerWorking;
+    updateComposerWorking = function (label = "") {
+      _origUpdateComposerWorking(label);
+      syncCornerAvatar();
+      if (officeModalEl && officeModalEl.classList.contains("visible")) {
+        renderOfficeInspector(getOfficeAgents());
+      }
+    };
+    const _origBoot = boot;
+    boot = async function () {
+      await _origBoot();
+      syncCornerAvatar();
+    };
 
     boot().catch(err => {
       console.error(err);
