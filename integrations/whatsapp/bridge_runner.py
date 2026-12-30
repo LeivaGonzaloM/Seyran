@@ -47,6 +47,41 @@ def _jid_to_e164(jid: str) -> str:
     return f"+{digits}" if digits else ""
 
 
+def _resolve_lid_to_e164(jid: str, auth_dir: Path | None) -> str:
+    """Resolve a Baileys v7 @lid JID using lid-mapping-*_reverse.json in auth_dir."""
+    if not jid:
+        return ""
+    if auth_dir is not None and jid.endswith("@lid"):
+        lid_digits = _DIGITS_RE.sub("", jid.split("@", 1)[0].split(":", 1)[0])
+        if lid_digits:
+            rev = auth_dir / f"lid-mapping-{lid_digits}_reverse.json"
+            if rev.is_file():
+                try:
+                    val = json.loads(rev.read_text(encoding="utf-8"))
+                    pn_digits = _DIGITS_RE.sub("", str(val))
+                    if pn_digits:
+                        return f"+{pn_digits}"
+                except (OSError, json.JSONDecodeError):
+                    pass
+    return _jid_to_e164(jid)
+
+
+def _mirror_to_console_session(
+    role: str,
+    content: str,
+    *,
+    home: Path,
+    session_id: str = "whatsapp_live",
+) -> None:
+    """Keep a synchronized copy of master WhatsApp messages in console history."""
+    try:
+        from seyran.history import append_message  # noqa: PLC0415
+
+        append_message(session_id, role, content, home=home)
+    except Exception:
+        pass
+
+
 @dataclass
 class BridgeState:
     status: str = "stopped"  # stopped|installing|starting|qr_ready|connected|disconnected|error
@@ -324,6 +359,7 @@ class WhatsAppBridgeManager:
         if not isinstance(raw_items, list):
             return
         cfg = load_channels(home)
+        auth_dir = get_whatsapp_auth_dir(home)
         prepared: list[dict[str, str]] = []
         for item in raw_items:
             if not isinstance(item, dict):
@@ -333,7 +369,7 @@ class WhatsAppBridgeManager:
                 continue
             jid = str(item.get("jid", ""))
             sender_raw = str(item.get("sender", jid))
-            sender_phone = _jid_to_e164(sender_raw)
+            sender_phone = _resolve_lid_to_e164(sender_raw, auth_dir)
             from_me = bool(item.get("from_me", False))
             role = (
                 "agent"
@@ -366,13 +402,23 @@ class WhatsAppBridgeManager:
         text = str(ev.get("text", "")).strip()
         if not text:
             return
-        # Prefer real phone number (senderPn/remoteJidAlt) when Baileys v7 sends an @lid JID.
-        sender_phone = _jid_to_e164(sender_pn) if sender_pn else _jid_to_e164(sender_raw)
+        # Prefer real phone number (senderPn/remoteJidAlt) or Baileys lid-mapping reverse file.
+        auth_dir = get_whatsapp_auth_dir(home)
+        sender_phone = (
+            _resolve_lid_to_e164(sender_pn, auth_dir)
+            if sender_pn
+            else _resolve_lid_to_e164(sender_raw, auth_dir)
+        )
         cfg = load_channels(home)
         decision = evaluate_incoming_message(sender_phone, text, cfg)
-        # Keep the raw LID note visible so the user knows immediately if a LID didn't match.
+        # Keep the raw LID note visible only when truly unresolved.
         meta_note = ""
-        if sender_raw.endswith("@lid") and not sender_pn and decision.role == "other":
+        if (
+            sender_raw.endswith("@lid")
+            and not sender_pn
+            and sender_phone == _jid_to_e164(sender_raw)
+            and decision.role == "other"
+        ):
             meta_note = f" [LID no mapeado: {sender_phone}]"
         append_live_event(
             direction="inbound",
@@ -383,10 +429,30 @@ class WhatsAppBridgeManager:
             home=home,
         )
         if decision.action == "execute_master":
+            _mirror_to_console_session("user", text, home=home)
             identity = load_identity(home)
             runtime = load_runtime(home)
+            prompt = text
+            try:
+                from seyran.web_search import (  # noqa: PLC0415
+                    fetch_weather_context,
+                    search_web,
+                    should_search_web,
+                )
+
+                ws = fetch_weather_context(text)
+                if ws is None and should_search_web(text):
+                    ws = search_web(text, max_results=3)
+                if ws is not None and ws.ok and ws.hits:
+                    prompt = (
+                        f"{text}\n\n"
+                        "Datos en vivo de internet (responde directo en español con cifras):\n"
+                        f"{ws.wrapped_context}"
+                    )
+            except Exception:
+                pass
             reply = chat_completion(
-                [{"role": "user", "content": text}],
+                [{"role": "user", "content": prompt}],
                 identity=identity,
                 runtime=runtime,
             )
@@ -400,6 +466,7 @@ class WhatsAppBridgeManager:
                     action="reply_master" if sent else "send_failed",
                     home=home,
                 )
+                _mirror_to_console_session("assistant", reply.content, home=home)
             else:
                 append_live_event(
                     direction="outbound",

@@ -1698,10 +1698,7 @@
       <div class="metric-card live-desk-card" id="liveDeskCard">
         <div class="live-desk-head">
           <span class="live-desk-badge"><span class="dot"></span><span id="liveDeskStateLabel">En línea</span></span>
-          <div style="display:flex; gap:4px;">
-            <button class="live-desk-toggle" type="button" id="previewDeskBtn" title="Alternar vista de escritorio">Escritorio</button>
-            <button class="live-desk-toggle" type="button" id="openOfficeFromRailBtn" title="Abrir Oficina Pixel en pantalla completa">Oficina</button>
-          </div>
+          <button class="live-desk-toggle" type="button" id="previewDeskBtn" title="Alternar vista de escritorio">Escritorio</button>
         </div>
         <div class="live-desk-stage" aria-label="Avatar animado de Seyran en vivo">
           <svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg">
@@ -1885,6 +1882,7 @@
         <span class="pill" id="officeSummaryPill"><span class="status-dot"></span>8 escritorios</span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button class="ghost" type="button" id="officeCallAllBtn">Llamar a todos</button>
         <button class="ghost" type="button" id="officeSimBtn">Simular actividad</button>
         <button class="ghost" type="button" id="officeCamBtn">Autorizar cámara</button>
         <button class="gold" type="button" id="officeCloseBtn">Salir de pantalla completa</button>
@@ -1897,11 +1895,17 @@
       <aside class="office-inspector">
         <div class="section-label">Agente seleccionado</div>
         <div id="officeSelectedInfo" class="card" style="padding:10px; font-size:12px;">
-          Haz clic en cualquier escritorio para ver su estado o hablarle directamente.
+          Haz clic en cualquier escritorio para ver su estado, configurarlo o hablarle directamente.
         </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="ghost" type="button" id="officeCallOneBtn" style="flex:1; font-size:11.5px; padding:6px 8px;">Llamar agente</button>
+          <button class="ghost" type="button" id="officeToggleAgentBtn" style="flex:1; font-size:11.5px; padding:6px 8px;">Activar / Pausar</button>
+          <button class="ghost" type="button" id="officeAgentCredsBtn" style="width:100%; font-size:11.5px; padding:6px 8px;">Credenciales / Dependencias</button>
+        </div>
+        <div id="officeAgentChatLog" style="display:grid; gap:5px; max-height:140px; overflow-y:auto; padding:6px; border-radius:10px; background:rgba(0,0,0,0.22); border:1px solid var(--border-soft); font-size:11.5px;"></div>
         <form id="officePromptForm" style="display:grid; gap:6px;">
-          <input id="officePromptInput" placeholder="Enviar orden directa a este agente…" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:12px;" />
-          <button class="gold" type="submit" style="font-size:12px; padding:7px 10px;">Enviar orden al agente</button>
+          <input id="officePromptInput" placeholder="Chatear o dar orden directa a este agente…" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:12px;" />
+          <button class="gold" type="submit" style="font-size:12px; padding:7px 10px;">Enviar a este agente</button>
         </form>
         <div class="office-cam-box" id="officeCamBox">
           <video id="officeCamVideo" autoplay playsinline muted></video>
@@ -2975,6 +2979,12 @@
     });
 
     document.getElementById("clearChatBtn").addEventListener("click", async () => {
+      if (CURRENT_CHANNEL === "whatsapp") {
+        if (!confirm("¿Limpiar el historial local de WhatsApp en vivo?")) return;
+        await api("/api/whatsapp/feed", { method: "DELETE" });
+        await loadWhatsAppLive();
+        return;
+      }
       await api(`/api/history/${encodeURIComponent(CURRENT_SESSION)}`, { method: "DELETE" });
       await loadHistory();
     });
@@ -3582,6 +3592,48 @@
       ctx.fillText(bText, x, by + 12);
     }
 
+    const AGENT_SETUP_META = {
+      seyran: { connKey: null, secretKey: null, hint: "Motor principal local-first. Usa Ollama y búsqueda web en vivo." },
+      ollama: { connKey: null, secretKey: null, hint: "Requiere Ollama activo en 127.0.0.1:11434 (modelo qwen2.5:7b)." },
+      web: { connKey: null, secretKey: null, hint: "Búsqueda en vivo con ddgs + clima real Open-Meteo (sin API key)." },
+      openrouter: { connKey: "openrouter_enabled", secretKey: "OPENROUTER_API_KEY", hint: "Requiere OPENROUTER_API_KEY en Credenciales (incluye modelos :free)." },
+      claude: { connKey: "claude_enabled", secretKey: "ANTHROPIC_API_KEY", hint: "Usa ANTHROPIC_API_KEY o ejecuta 'claude /login' en tu terminal." },
+      opencode: { connKey: "opencode_enabled", secretKey: null, hint: "CLI local 'opencode'. Si falla la DB local, reinicializa su sesión." },
+      gemini: { connKey: "gemini_enabled", secretKey: "GEMINI_API_KEY", hint: "Requiere GEMINI_API_KEY en Credenciales o instalar 'gemini-cli'." },
+      whatsapp: { connKey: null, secretKey: null, hint: "Configura doble número y QR en la pestaña WhatsApp del menú izquierdo." },
+    };
+    const OFFICE_AGENT_LOGS = {};
+
+    function appendOfficeChatLog(agentId, role, text) {
+      if (!OFFICE_AGENT_LOGS[agentId]) OFFICE_AGENT_LOGS[agentId] = [];
+      OFFICE_AGENT_LOGS[agentId].push({ role, text });
+      if (OFFICE_AGENT_LOGS[agentId].length > 20) OFFICE_AGENT_LOGS[agentId].shift();
+      renderOfficeChatLog(agentId);
+    }
+
+    function renderOfficeChatLog(agentId) {
+      const box = document.getElementById("officeAgentChatLog");
+      if (!box) return;
+      const rows = OFFICE_AGENT_LOGS[agentId] || [];
+      box.textContent = "";
+      if (!rows.length) {
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = "Sin mensajes individuales aún con este agente.";
+        box.appendChild(empty);
+        return;
+      }
+      rows.forEach(r => {
+        const div = document.createElement("div");
+        div.style.cssText = r.role === "user"
+          ? "color:var(--gold-bright); text-align:right;"
+          : "color:var(--text); text-align:left; border-left:2px solid #38d6d2; padding-left:6px;";
+        div.textContent = r.text;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
     function renderOfficeInspector(agents) {
       if (!officeAgentListEl || !officeSelectedInfoEl) return;
       const activeCount = agents.filter(a => a.working).length;
@@ -3589,6 +3641,7 @@
         officeSummaryPillEl.textContent = `${activeCount}/${agents.length} trabajando`;
       }
       const sel = agents.find(a => a.id === OFFICE_SELECTED_ID) || agents[0];
+      const meta = AGENT_SETUP_META[sel.id] || { hint: "" };
       officeSelectedInfoEl.textContent = "";
       const title = document.createElement("div");
       title.style.cssText = "font-weight:700; color:var(--gold-bright); font-size:13.5px;";
@@ -3597,8 +3650,21 @@
       role.className = "muted";
       role.style.marginTop = "4px";
       role.textContent = sel.role;
+      const hint = document.createElement("div");
+      hint.className = "muted";
+      hint.style.cssText = "margin-top:6px; font-size:11px; color:#7ef7f4;";
+      hint.textContent = meta.hint;
       officeSelectedInfoEl.appendChild(title);
       officeSelectedInfoEl.appendChild(role);
+      officeSelectedInfoEl.appendChild(hint);
+
+      const toggleBtn = document.getElementById("officeToggleAgentBtn");
+      if (toggleBtn) {
+        toggleBtn.style.display = meta.connKey ? "inline-flex" : "none";
+        const isOn = Boolean(STATE && STATE.connectors && STATE.connectors[meta.connKey]);
+        toggleBtn.textContent = isOn ? "Pausar agente" : "Activar agente";
+      }
+      renderOfficeChatLog(sel.id);
 
       officeAgentListEl.textContent = "";
       agents.forEach(a => {
@@ -3697,25 +3763,73 @@
       if (!text) return;
       input.value = "";
       const sel = getOfficeAgents().find(a => a.id === OFFICE_SELECTED_ID) || getOfficeAgents()[0];
-      closePixelOffice();
-      appendBubble("user", `[Oficina → ${sel.name}] ${text}`, "Tú");
-      const thinking = appendThinkingBubble(`${sel.name} trabajando`);
+      appendOfficeChatLog(sel.id, "user", text);
+      appendOfficeChatLog(sel.id, "assistant", "Trabajando…");
       IN_FLIGHT_CHAT += 1;
       updateComposerWorking(`${sel.name} trabajando`);
       try {
-        const res = await api("/api/chat", {
+        const res = await api("/api/office/agent-chat", {
           method: "POST",
-          body: JSON.stringify({ message: text, session_id: CURRENT_SESSION, use_web: USE_LIVE_WEB }),
+          body: JSON.stringify({ agent_id: sel.id, message: text }),
         });
-        thinking.remove();
-        if (res.ok) appendBubble("assistant", res.content, `${res.model} · ${sel.name}`);
-        else appendBubble("assistant", res.error || "Error al ejecutar orden.", "Aviso", true);
+        const log = OFFICE_AGENT_LOGS[sel.id];
+        if (log && log.length && log[log.length - 1].text === "Trabajando…") log.pop();
+        if (res.ok) {
+          appendOfficeChatLog(sel.id, "assistant", `[${res.model}] ${res.content}`);
+          appendBubble("user", `[Oficina → ${sel.name}] ${text}`, "Tú");
+          appendBubble("assistant", res.content, `${res.model} · ${sel.name}`);
+        } else {
+          appendOfficeChatLog(sel.id, "assistant", `Aviso: ${res.error || "Agente no disponible."}`);
+        }
       } catch (err) {
-        thinking.remove();
-        appendBubble("assistant", err.message, "Error", true);
+        const log = OFFICE_AGENT_LOGS[sel.id];
+        if (log && log.length && log[log.length - 1].text === "Trabajando…") log.pop();
+        appendOfficeChatLog(sel.id, "assistant", `Error: ${err.message}`);
       } finally {
         IN_FLIGHT_CHAT = Math.max(0, IN_FLIGHT_CHAT - 1);
         updateComposerWorking();
+      }
+    });
+
+    document.getElementById("officeCallAllBtn").addEventListener("click", () => {
+      closePixelOffice();
+      openLiveCall();
+      const title = document.getElementById("callAgentName");
+      if (title) title.textContent = "Oficina completa · Todos los agentes";
+    });
+    document.getElementById("officeCallOneBtn").addEventListener("click", () => {
+      const sel = getOfficeAgents().find(a => a.id === OFFICE_SELECTED_ID) || getOfficeAgents()[0];
+      closePixelOffice();
+      openLiveCall();
+      const title = document.getElementById("callAgentName");
+      if (title) title.textContent = sel.name;
+    });
+    document.getElementById("officeToggleAgentBtn").addEventListener("click", async () => {
+      const sel = getOfficeAgents().find(a => a.id === OFFICE_SELECTED_ID);
+      if (!sel) return;
+      const meta = AGENT_SETUP_META[sel.id];
+      if (!meta || !meta.connKey || !STATE) return;
+      const next = { ...STATE.connectors, [meta.connKey]: !STATE.connectors[meta.connKey] };
+      await api("/api/connectors", { method: "POST", body: JSON.stringify(next) });
+      STATE.connectors = next;
+      renderOfficeInspector(getOfficeAgents());
+    });
+    document.getElementById("officeAgentCredsBtn").addEventListener("click", () => {
+      const sel = getOfficeAgents().find(a => a.id === OFFICE_SELECTED_ID);
+      if (sel && sel.id === "whatsapp") {
+        closePixelOffice();
+        switchView("whatsapp");
+        return;
+      }
+      const meta = sel ? AGENT_SETUP_META[sel.id] : null;
+      const modal = document.getElementById("secretsModal");
+      if (modal) {
+        modal.classList.add("visible");
+        if (meta && meta.secretKey) {
+          const select = document.getElementById("secretKeySelect");
+          if (select) select.value = meta.secretKey;
+        }
+        loadSecretsModal();
       }
     });
 

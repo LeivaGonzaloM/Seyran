@@ -290,6 +290,21 @@ def sync_history_events(
     return added
 
 
+def clear_live_feed(*, home: Path | None = None) -> int:
+    """Clear the local WhatsApp live feed log and return number of removed entries."""
+    feed_file = get_queue_dir(home) / "whatsapp_live.jsonl"
+    if not feed_file.is_file():
+        return 0
+    lines = [ln for ln in feed_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    feed_file.write_text("", encoding="utf-8")
+    if os.name == "posix":
+        try:
+            os.chmod(feed_file, 0o600)
+        except OSError:
+            pass
+    return len(lines)
+
+
 def list_live_feed(*, limit: int = 100, home: Path | None = None) -> list[dict[str, str]]:
     """Return recent live WhatsApp events sorted chronologically."""
     feed_file = get_queue_dir(home) / "whatsapp_live.jsonl"
@@ -338,6 +353,7 @@ __all__ = [
     "QueuedMessage",
     "TOS_WARNING",
     "append_live_event",
+    "clear_live_feed",
     "enqueue_outbound",
     "evaluate_incoming_message",
     "list_live_feed",

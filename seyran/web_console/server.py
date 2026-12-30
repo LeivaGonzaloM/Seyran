@@ -916,9 +916,17 @@ def create_app(
             "pending_queue": len(list_outbound_queue(home=h)),
         }
 
+    @app.delete("/api/whatsapp/feed", dependencies=[Depends(require_auth)])
+    def api_whatsapp_clear_feed() -> dict[str, Any]:
+        from integrations.whatsapp import clear_live_feed  # noqa: PLC0415
+
+        cleared = clear_live_feed(home=app.state.seyran_home)
+        return {"ok": True, "cleared": cleared}
+
     @app.post("/api/whatsapp/send", dependencies=[Depends(require_auth)])
     def api_whatsapp_send(req: WhatsAppSendRequest) -> dict[str, Any]:
         from integrations.whatsapp import append_live_event, enqueue_outbound  # noqa: PLC0415
+        from integrations.whatsapp.bridge_runner import BRIDGE_MANAGER  # noqa: PLC0415
 
         h = app.state.seyran_home
         cfg = load_channels(h)
@@ -928,19 +936,36 @@ def create_app(
                 status_code=400,
                 detail="Configura master_phone o indica un destinatario E.164.",
             )
-        try:
-            queued = enqueue_outbound(target, req.message, home=h)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        digits = "".join(ch for ch in target if ch.isdigit())
+        jid = f"{digits}@s.whatsapp.net" if digits else ""
+        sent_live = False
+        if jid and BRIDGE_MANAGER.status().get("status") == "connected":
+            sent_live = BRIDGE_MANAGER.send_raw(jid, req.message)
+        queued_id = ""
+        if not sent_live:
+            try:
+                queued = enqueue_outbound(target, req.message, home=h)
+                queued_id = queued.msg_id
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         event = append_live_event(
             direction="outbound",
             sender=cfg.agent_phone or "agent",
             content=req.message,
             role="agent",
-            action="queued_outbound",
+            action="sent_live" if sent_live else "queued_outbound",
             home=h,
         )
-        return {"ok": True, "queued_id": queued.msg_id, "event": event}
+        try:
+            append_message("whatsapp_live", "assistant", req.message, home=h)
+        except Exception:
+            pass
+        return {
+            "ok": True,
+            "sent_live": sent_live,
+            "queued_id": queued_id,
+            "event": event,
+        }
 
     # -- Audio messages, replay & live-call TTS/STT -----------------------------
 
@@ -1330,6 +1355,96 @@ def create_app(
         from integrations.whatsapp.bridge_runner import BRIDGE_MANAGER  # noqa: PLC0415
 
         return BRIDGE_MANAGER.stop()
+
+    @app.post("/api/office/agent-chat", dependencies=[Depends(require_auth)])
+    def api_office_agent_chat(payload: dict[str, Any]) -> dict[str, Any]:
+        from seyran.router.orchestrator import run_orchestrated_task  # noqa: PLC0415
+        from seyran.web_search import (  # noqa: PLC0415
+            fetch_weather_context,
+            search_web,
+            should_search_web,
+        )
+
+        agent_id = str(payload.get("agent_id", "seyran")).strip().lower()
+        message = str(payload.get("message", "")).strip()
+        if not message:
+            raise HTTPException(status_code=400, detail="Mensaje vacío.")
+
+        h = app.state.seyran_home
+        identity = load_identity(h)
+        runtime = load_runtime(h)
+
+        if agent_id in {"seyran", "ollama"}:
+            prompt = message
+            ws = fetch_weather_context(message)
+            if ws is None and should_search_web(message):
+                ws = search_web(message, max_results=3)
+            if ws is not None and ws.ok and ws.hits:
+                prompt = (
+                    f"{message}\n\n"
+                    "Datos reales de internet (responde en español con cifras):\n"
+                    f"{ws.wrapped_context}"
+                )
+            reply = chat_completion(
+                [{"role": "user", "content": prompt}],
+                identity=identity,
+                runtime=runtime,
+            )
+            return {
+                "ok": reply.ok,
+                "agent_id": agent_id,
+                "content": reply.content if reply.ok else "",
+                "model": reply.model,
+                "error": reply.error or "",
+            }
+
+        if agent_id == "web":
+            ws = fetch_weather_context(message) or search_web(message, max_results=5)
+            if ws.ok and ws.hits:
+                lines = [f"- {x.title}: {x.snippet} ({x.url})" for x in ws.hits]
+                return {
+                    "ok": True,
+                    "agent_id": "web",
+                    "content": "\n".join(lines),
+                    "model": "web-live",
+                    "error": "",
+                }
+            return {
+                "ok": False,
+                "agent_id": "web",
+                "content": "",
+                "model": "web-live",
+                "error": ws.error or "Sin resultados.",
+            }
+
+        area_map = {
+            "openrouter": "web",
+            "claude": "arch",
+            "opencode": "code",
+            "gemini": "gemini",
+            "whatsapp": "auto",
+        }
+        area = area_map.get(agent_id, "auto")
+        steps = run_orchestrated_task(message, area=area, include_web=False, home=h)
+        for st in steps:
+            if st.ok and st.output:
+                return {
+                    "ok": True,
+                    "agent_id": agent_id,
+                    "content": st.output,
+                    "model": st.engine_id,
+                    "error": "",
+                }
+        err = "; ".join(st.error for st in steps if st.error) or (
+            f"El agente '{agent_id}' no está disponible o requiere credenciales/login."
+        )
+        return {
+            "ok": False,
+            "agent_id": agent_id,
+            "content": "",
+            "model": agent_id,
+            "error": err,
+        }
 
     return app
 
