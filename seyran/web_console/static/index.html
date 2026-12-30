@@ -460,11 +460,55 @@
       border-radius: 18px;
       background: var(--glass-strong);
       border: 1px solid rgba(217, 181, 67, 0.28);
-      padding: 14px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      min-height: 0;
       overflow-y: auto;
+    }
+    .office-inspector > * { flex-shrink: 0; }
+    .office-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      padding: 3px;
+      border-radius: 11px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border-soft);
+    }
+    .office-tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .office-tab-btn.active {
+      background: rgba(217, 181, 67, 0.22);
+      color: var(--gold-bright);
+    }
+    .office-pane { display: none; flex-direction: column; gap: 10px; min-height: 0; }
+    .office-pane.active { display: flex; }
+    .office-pane.grow { flex: 1; min-height: 180px; }
+    #officeAgentChatLog {
+      flex: 1;
+      min-height: 120px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 8px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 1.4;
     }
     .office-agent-chip {
       display: flex;
@@ -1893,27 +1937,44 @@
         <canvas id="pixelOfficeCanvas" width="960" height="540"></canvas>
       </div>
       <aside class="office-inspector">
-        <div class="section-label">Agente seleccionado</div>
-        <div id="officeSelectedInfo" class="card" style="padding:10px; font-size:12px;">
+        <div id="officeSelectedInfo" class="card" style="padding:10px 12px; font-size:12px;">
           Haz clic en cualquier escritorio para ver su estado, configurarlo o hablarle directamente.
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="ghost" type="button" id="officeCallOneBtn" style="flex:1; font-size:11.5px; padding:6px 8px;">Llamar agente</button>
-          <button class="ghost" type="button" id="officeToggleAgentBtn" style="flex:1; font-size:11.5px; padding:6px 8px;">Activar / Pausar</button>
-          <button class="ghost" type="button" id="officeAgentCredsBtn" style="width:100%; font-size:11.5px; padding:6px 8px;">Credenciales / Dependencias</button>
+        <div class="office-tabs" role="tablist">
+          <button type="button" class="office-tab-btn active" data-otab="chat">Chat</button>
+          <button type="button" class="office-tab-btn" data-otab="config">Config</button>
+          <button type="button" class="office-tab-btn" data-otab="list">Equipo</button>
         </div>
-        <div id="officeAgentChatLog" style="display:grid; gap:5px; max-height:140px; overflow-y:auto; padding:6px; border-radius:10px; background:rgba(0,0,0,0.22); border:1px solid var(--border-soft); font-size:11.5px;"></div>
-        <form id="officePromptForm" style="display:grid; gap:6px;">
-          <input id="officePromptInput" placeholder="Chatear o dar orden directa a este agente…" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:12px;" />
-          <button class="gold" type="submit" style="font-size:12px; padding:7px 10px;">Enviar a este agente</button>
-        </form>
-        <div class="office-cam-box" id="officeCamBox">
-          <video id="officeCamVideo" autoplay playsinline muted></video>
+
+        <div class="office-pane grow active" id="officePaneChat">
+          <div id="officeAgentChatLog"></div>
+          <form id="officePromptForm" style="display:grid; gap:6px;">
+            <input id="officePromptInput" placeholder="Chatear con este agente…" style="width:100%; padding:9px 11px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:12px;" />
+            <div style="display:grid; grid-template-columns:1fr auto; gap:6px;">
+              <button class="gold" type="submit" style="font-size:12px; padding:8px 10px;">Enviar</button>
+              <button class="ghost" type="button" id="officeCallOneBtn" style="font-size:11.5px; padding:8px 10px;">Llamar</button>
+            </div>
+          </form>
         </div>
-        <div class="section-label" style="margin-top:4px;">Escritorios activos</div>
-        <div id="officeAgentList" style="display:grid; gap:5px;"></div>
+
+        <div class="office-pane" id="officePaneConfig">
+          <div class="card" style="padding:10px 12px; display:grid; gap:8px;">
+            <div class="section-label">Requisitos y estado</div>
+            <div id="officeConfigHint" class="muted" style="font-size:12px; line-height:1.45;"></div>
+            <button class="gold" type="button" id="officeToggleAgentBtn" style="width:100%; font-size:12px; padding:8px 10px;">Activar / Pausar</button>
+            <button class="ghost" type="button" id="officeAgentCredsBtn" style="width:100%; font-size:12px; padding:8px 10px;">Abrir Credenciales / Ajustes</button>
+          </div>
+          <div class="office-cam-box" id="officeCamBox">
+            <video id="officeCamVideo" autoplay playsinline muted></video>
+          </div>
+        </div>
+
+        <div class="office-pane" id="officePaneList">
+          <div id="officeAgentList" style="display:grid; gap:6px;"></div>
+        </div>
+
         <div class="muted" style="font-size:10.5px; margin-top:auto;">
-          Inspirado en <code>pixel-agents-hq/pixel-agents</code> (MIT). La cámara es 100% local en tu navegador y requiere tu autorización explícita.
+          Inspirado en <code>pixel-agents-hq/pixel-agents</code> (MIT). Cámara 100% local con autorización explícita.
         </div>
       </aside>
     </div>
@@ -3650,13 +3711,11 @@
       role.className = "muted";
       role.style.marginTop = "4px";
       role.textContent = sel.role;
-      const hint = document.createElement("div");
-      hint.className = "muted";
-      hint.style.cssText = "margin-top:6px; font-size:11px; color:#7ef7f4;";
-      hint.textContent = meta.hint;
       officeSelectedInfoEl.appendChild(title);
       officeSelectedInfoEl.appendChild(role);
-      officeSelectedInfoEl.appendChild(hint);
+
+      const hintEl = document.getElementById("officeConfigHint");
+      if (hintEl) hintEl.textContent = meta.hint || "Sin requisitos adicionales.";
 
       const toggleBtn = document.getElementById("officeToggleAgentBtn");
       if (toggleBtn) {
@@ -3737,6 +3796,18 @@
         OFFICE_RAF = null;
       }
     }
+    document.querySelectorAll(".office-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const t = btn.dataset.otab;
+        document.querySelectorAll(".office-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        const map = { chat: "officePaneChat", config: "officePaneConfig", list: "officePaneList" };
+        Object.entries(map).forEach(([k, id]) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle("active", k === t);
+        });
+      });
+    });
+
     document.getElementById("officeCloseBtn").addEventListener("click", closePixelOffice);
     document.getElementById("officeSimBtn").addEventListener("click", () => {
       OFFICE_SIM = !OFFICE_SIM;

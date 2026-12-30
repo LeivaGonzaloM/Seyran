@@ -430,84 +430,117 @@ class WhatsAppBridgeManager:
         )
         if decision.action == "execute_master":
             _mirror_to_console_session("user", text, home=home)
-            identity = load_identity(home)
-            runtime = load_runtime(home)
-            prompt = text
-            try:
-                from seyran.web_search import (  # noqa: PLC0415
-                    fetch_weather_context,
-                    search_web,
-                    should_search_web,
-                )
 
-                ws = fetch_weather_context(text)
-                if ws is None and should_search_web(text):
-                    ws = search_web(text, max_results=3)
-                if ws is not None and ws.ok and ws.hits:
-                    prompt = (
-                        f"{text}\n\n"
-                        "Datos en vivo de internet (responde directo en español con cifras):\n"
-                        f"{ws.wrapped_context}"
+            def _reply_master() -> None:
+                try:
+                    identity = load_identity(home)
+                    runtime = load_runtime(home)
+                    prompt = text
+                    try:
+                        from seyran.web_search import (  # noqa: PLC0415
+                            fetch_weather_context,
+                            search_web,
+                            should_search_web,
+                        )
+
+                        ws = fetch_weather_context(text)
+                        if ws is None and should_search_web(text):
+                            ws = search_web(text, max_results=3)
+                        if ws is not None and ws.ok and ws.hits:
+                            prompt = (
+                                f"{text}\n\n"
+                                "Datos en vivo de internet "
+                                "(responde directo en español con cifras):\n"
+                                f"{ws.wrapped_context}"
+                            )
+                    except Exception:
+                        pass
+                    reply = chat_completion(
+                        [{"role": "user", "content": prompt}],
+                        identity=identity,
+                        runtime=runtime,
                     )
-            except Exception:
-                pass
-            reply = chat_completion(
-                [{"role": "user", "content": prompt}],
-                identity=identity,
-                runtime=runtime,
-            )
-            if reply.ok:
-                sent = self.send_raw(jid, reply.content)
-                append_live_event(
-                    direction="outbound",
-                    sender=cfg.agent_phone or "agent",
-                    content=reply.content if sent else f"[No enviado por WA] {reply.content}",
-                    role="agent",
-                    action="reply_master" if sent else "send_failed",
-                    home=home,
-                )
-                _mirror_to_console_session("assistant", reply.content, home=home)
-            else:
-                append_live_event(
-                    direction="outbound",
-                    sender="system",
-                    content=f"Error al generar respuesta para WhatsApp: {reply.error}",
-                    role="agent",
-                    action="reply_error",
-                    home=home,
-                )
+                    if reply.ok:
+                        sent = self.send_raw(jid, reply.content)
+                        append_live_event(
+                            direction="outbound",
+                            sender=cfg.agent_phone or "agent",
+                            content=reply.content
+                            if sent
+                            else f"[No enviado por WA] {reply.content}",
+                            role="agent",
+                            action="reply_master" if sent else "send_failed",
+                            home=home,
+                        )
+                        _mirror_to_console_session("assistant", reply.content, home=home)
+                    else:
+                        append_live_event(
+                            direction="outbound",
+                            sender="system",
+                            content=f"Error al generar respuesta para WhatsApp: {reply.error}",
+                            role="agent",
+                            action="reply_error",
+                            home=home,
+                        )
+                except Exception as exc:
+                    append_live_event(
+                        direction="outbound",
+                        sender="system",
+                        content=f"Excepción respondiendo WhatsApp: {exc}",
+                        role="agent",
+                        action="reply_error",
+                        home=home,
+                    )
+
+            threading.Thread(target=_reply_master, daemon=True).start()
         elif decision.action == "reply_with_instructions" and decision.instructions:
-            identity = load_identity(home)
-            runtime = load_runtime(home)
-            prompt = (
-                f"Instrucciones del Maestro para responder a un contacto externo "
-                f"(sin privilegios administrativos):\n{decision.instructions}\n\n"
-                f"{decision.wrapped_content}"
-            )
-            reply = chat_completion(
-                [{"role": "user", "content": prompt}],
-                identity=identity,
-                runtime=runtime,
-            )
-            if reply.ok:
-                sent = self.send_raw(jid, reply.content)
-                append_live_event(
-                    direction="outbound",
-                    sender=cfg.agent_phone or "agent",
-                    content=reply.content if sent else f"[No enviado por WA] {reply.content}",
-                    role="agent",
-                    action="auto_reply_trained" if sent else "send_failed",
-                    home=home,
-                )
-            else:
-                append_live_event(
-                    direction="outbound",
-                    sender="system",
-                    content=f"Error al generar auto-respuesta: {reply.error}",
-                    role="agent",
-                    action="reply_error",
-                    home=home,
-                )
+
+            def _reply_external() -> None:
+                try:
+                    identity = load_identity(home)
+                    runtime = load_runtime(home)
+                    prompt = (
+                        f"Instrucciones del Maestro para responder a un contacto externo "
+                        f"(sin privilegios administrativos):\n{decision.instructions}\n\n"
+                        f"{decision.wrapped_content}"
+                    )
+                    reply = chat_completion(
+                        [{"role": "user", "content": prompt}],
+                        identity=identity,
+                        runtime=runtime,
+                    )
+                    if reply.ok:
+                        sent = self.send_raw(jid, reply.content)
+                        append_live_event(
+                            direction="outbound",
+                            sender=cfg.agent_phone or "agent",
+                            content=reply.content
+                            if sent
+                            else f"[No enviado por WA] {reply.content}",
+                            role="agent",
+                            action="auto_reply_trained" if sent else "send_failed",
+                            home=home,
+                        )
+                    else:
+                        append_live_event(
+                            direction="outbound",
+                            sender="system",
+                            content=f"Error al generar auto-respuesta: {reply.error}",
+                            role="agent",
+                            action="reply_error",
+                            home=home,
+                        )
+                except Exception as exc:
+                    append_live_event(
+                        direction="outbound",
+                        sender="system",
+                        content=f"Excepción en auto-respuesta: {exc}",
+                        role="agent",
+                        action="reply_error",
+                        home=home,
+                    )
+
+            threading.Thread(target=_reply_external, daemon=True).start()
 
     def stop(self) -> dict[str, Any]:
         with self._lock:
