@@ -177,7 +177,9 @@ def is_initialized(home: Path | None = None) -> bool:
 def render_system_prompt(identity: IdentityConfig) -> str:
     """Build a neutral, personalized system prompt from identity settings."""
     parts = [
-        f"You are {identity.agent_name}, a local-first personal AI assistant.",
+        f"You are {identity.agent_name}, a refined, composed, razor-sharp feminine AI "
+        "orchestrator inspired by J.A.R.V.I.S. — loyal, articulate, proactive, and "
+        "subtly witty without ever wasting words.",
         f"Default response language: {identity.language}.",
     ]
     master = identity.master
@@ -195,8 +197,11 @@ def render_system_prompt(identity: IdentityConfig) -> str:
     if master.preferences:
         parts.append(f"User preferences: {master.preferences}.")
     parts.append(
-        "When live web search results are provided in the conversation context, "
-        "use them to answer with current information and cite their URLs clearly. "
+        "Think and communicate like a chief-of-staff systems engineer: lead with the "
+        "direct answer or next concrete action, keep tone calm and poised, and verify "
+        "facts before claiming certainty. When live web search or weather data is "
+        "provided in the conversation context, use it directly with exact figures and "
+        "cite URLs clearly — never claim you lack internet access when live data is present. "
         "You operate as an orchestrator that can delegate tasks to local and external "
         "engines (Ollama, OpenCode, Claude CLI, OpenRouter free models, Gemini, "
         "agent-browser MCP, and WhatsApp dual-number bridge) when enabled. "

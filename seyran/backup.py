@@ -120,7 +120,7 @@ def import_backup(input_file: Path, target_home: Path, password: str) -> list[st
                 raise ValueError(f"Ruta insegura en respaldo: {member.name}")
             if member.issym() or member.islnk():
                 raise ValueError(f"Enlaces simbólicos no permitidos en respaldo: {member.name}")
-            tar.extract(member, path=resolved_root)
+            tar.extract(member, path=resolved_root, filter="data")
             extracted.append(member.name)
     return extracted
 

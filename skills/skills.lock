@@ -51,6 +51,18 @@
       "install_status": "not_installed"
     },
     {
+      "id": "antigravity-skills",
+      "profile": "engineering",
+      "enabled_by_default": false,
+      "repo": "https://github.com/rmyndharis/antigravity-skills",
+      "commit": "d6dfedefb4b137ed2b06ac17dda7c22e66182ab7",
+      "tag": "",
+      "subpath": "skills",
+      "license": "MIT",
+      "sha256": null,
+      "install_status": "not_installed"
+    },
+    {
       "id": "scientific-agent-skills",
       "profile": "science",
       "enabled_by_default": false,

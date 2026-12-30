@@ -140,6 +140,138 @@
     @media (prefers-reduced-motion: reduce) {
       button.gold, button.gold::after, button.is-busy::before { animation: none; }
     }
+    /* Live holographic feminine J.A.R.V.I.S. desk avatar */
+    .live-desk-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 10px 12px;
+      overflow: hidden;
+    }
+    .live-desk-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .live-desk-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+    .live-desk-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+    .live-desk-card.is-working .live-desk-badge .dot {
+      background: var(--gold-bright);
+      box-shadow: 0 0 10px var(--gold-bright);
+      animation: dotPulse 0.9s ease-in-out infinite;
+    }
+    .live-desk-stage {
+      width: 100%;
+      height: 150px;
+      border-radius: 14px;
+      position: relative;
+      background:
+        radial-gradient(circle at 50% 62%, rgba(217, 181, 67, 0.22), transparent 64%),
+        linear-gradient(180deg, rgba(16, 14, 10, 0.35), rgba(8, 7, 5, 0.52));
+      border: 1px solid rgba(217, 181, 67, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    [data-theme="light"] .live-desk-stage {
+      background:
+        radial-gradient(circle at 50% 62%, rgba(168, 127, 29, 0.18), transparent 64%),
+        linear-gradient(180deg, rgba(248, 243, 232, 0.72), rgba(235, 226, 206, 0.78));
+    }
+    .live-desk-stage svg { width: 100%; height: 100%; display: block; }
+    .live-desk-stage .scene-working { display: none; }
+    .live-desk-card.is-working .live-desk-stage .scene-idle { display: none; }
+    .live-desk-card.is-working .live-desk-stage .scene-working { display: inline; }
+    .live-desk-caption {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+    .live-desk-card.is-working .live-desk-caption { color: var(--gold-bright); }
+    .live-desk-toggle {
+      background: transparent;
+      border: 1px solid rgba(217, 181, 67, 0.28);
+      color: var(--gold-bright);
+      border-radius: 999px;
+      font-size: 10px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .live-desk-toggle:hover { background: rgba(217, 181, 67, 0.14); }
+    @keyframes dotPulse {
+      0%, 100% { transform: scale(1); opacity: 0.8; }
+      50% { transform: scale(1.45); opacity: 1; }
+    }
+    @keyframes deskFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes arcSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes arcSpinRev {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes eyeBlink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.15); }
+    }
+    @keyframes typeLeft {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      35% { transform: translateY(-2.5px) rotate(-3deg); }
+      70% { transform: translateY(1px) rotate(2deg); }
+    }
+    @keyframes typeRight {
+      0%, 100% { transform: translateY(1px) rotate(1deg); }
+      40% { transform: translateY(-2.8px) rotate(3deg); }
+      75% { transform: translateY(0px) rotate(-2deg); }
+    }
+    @keyframes headWork {
+      0%, 100% { transform: rotate(0deg) translateY(0px); }
+      50% { transform: rotate(2.5deg) translateY(1px); }
+    }
+    @keyframes holoLine {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    @keyframes holoFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .anim-float { animation: deskFloat 3.6s ease-in-out infinite; }
+    .anim-arc { transform-origin: 120px 76px; animation: arcSpin 18s linear infinite; }
+    .anim-arc-rev { transform-origin: 120px 76px; animation: arcSpinRev 13s linear infinite; }
+    .anim-blink { transform-origin: center; transform-box: fill-box; animation: eyeBlink 4.8s ease-in-out infinite; }
+    .anim-type-l { transform-origin: 108px 98px; animation: typeLeft 0.55s ease-in-out infinite; }
+    .anim-type-r { transform-origin: 132px 98px; animation: typeRight 0.48s ease-in-out infinite; }
+    .anim-head-work { transform-origin: 96px 56px; animation: headWork 2.4s ease-in-out infinite; }
+    .anim-holo { animation: holoFloat 2.8s ease-in-out infinite; }
+    .anim-line-1 { animation: holoLine 1.1s ease-in-out infinite; }
+    .anim-line-2 { animation: holoLine 1.4s ease-in-out 0.25s infinite; }
+    .anim-line-3 { animation: holoLine 1.25s ease-in-out 0.5s infinite; }
     /* Golden animated thinking/working composer ring & typing bubble */
     form.composer {
       position: relative;
@@ -1246,6 +1378,130 @@
 
     <!-- Right Telemetry Rail -->
     <aside class="telemetry-rail">
+      <div class="metric-card live-desk-card" id="liveDeskCard">
+        <div class="live-desk-head">
+          <span class="live-desk-badge"><span class="dot"></span><span id="liveDeskStateLabel">En línea</span></span>
+          <button class="live-desk-toggle" type="button" id="previewDeskBtn" title="Alternar vista de escritorio">Vista trabajando</button>
+        </div>
+        <div class="live-desk-stage" aria-label="Avatar animado de Seyran en vivo">
+          <svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f7df8f"/>
+                <stop offset="55%" stop-color="#d9b543"/>
+                <stop offset="100%" stop-color="#8f6c16"/>
+              </linearGradient>
+              <radialGradient id="screenGlow" cx="50%" cy="50%" r="60%">
+                <stop offset="0%" stop-color="rgba(247,223,143,0.48)"/>
+                <stop offset="100%" stop-color="rgba(217,181,67,0)"/>
+              </radialGradient>
+            </defs>
+
+            <!-- IDLE: Poised floating holographic feminine presence -->
+            <g class="scene-idle">
+              <circle class="anim-arc" cx="120" cy="76" r="52" fill="none" stroke="rgba(217,181,67,0.34)" stroke-width="1.2" stroke-dasharray="14 8 4 8"/>
+              <circle class="anim-arc-rev" cx="120" cy="76" r="41" fill="none" stroke="rgba(247,223,143,0.28)" stroke-width="1" stroke-dasharray="6 6"/>
+              <ellipse cx="120" cy="132" rx="34" ry="5" fill="rgba(217,181,67,0.22)"/>
+              <g class="anim-float">
+                <!-- Hair back -->
+                <path d="M98 62 C96 42, 144 42, 142 62 C144 82, 138 92, 131 94 L109 94 C102 92, 96 82, 98 62 Z" fill="#1f1910" stroke="url(#goldGrad)" stroke-width="1.4"/>
+                <!-- Shoulders / suit -->
+                <path d="M90 124 C92 103, 104 96, 120 96 C136 96, 148 103, 150 124 Z" fill="rgba(28,23,14,0.92)" stroke="url(#goldGrad)" stroke-width="1.5"/>
+                <path d="M113 97 L120 112 L127 97" fill="none" stroke="url(#goldGrad)" stroke-width="1.2"/>
+                <!-- Arc core emblem -->
+                <circle cx="120" cy="116" r="4.5" fill="rgba(247,223,143,0.25)" stroke="#f7df8f" stroke-width="1.2"/>
+                <circle cx="120" cy="116" r="1.8" fill="#f7df8f"/>
+                <!-- Neck & face -->
+                <rect x="115" y="83" width="10" height="14" rx="4" fill="#d8b998"/>
+                <ellipse cx="120" cy="68" rx="14.5" ry="17.5" fill="#e5c7a7" stroke="rgba(217,181,67,0.4)" stroke-width="0.9"/>
+                <!-- Hair front sweep -->
+                <path d="M105 64 C107 49, 133 49, 135 64 C129 56, 114 55, 105 64 Z" fill="#231c11" stroke="url(#goldGrad)" stroke-width="0.9"/>
+                <!-- Eyes (blinking) -->
+                <g class="anim-blink">
+                  <ellipse cx="114.5" cy="69" rx="2.1" ry="1.8" fill="#1d1810"/>
+                  <ellipse cx="125.5" cy="69" rx="2.1" ry="1.8" fill="#1d1810"/>
+                  <circle cx="115.2" cy="68.3" r="0.7" fill="#f7df8f"/>
+                  <circle cx="126.2" cy="68.3" r="0.7" fill="#f7df8f"/>
+                </g>
+                <!-- Subtle serene smile -->
+                <path d="M115.5 76.5 Q120 79.5 124.5 76.5" fill="none" stroke="#8a5a44" stroke-width="1.15" stroke-linecap="round"/>
+              </g>
+            </g>
+
+            <!-- WORKING: Sitting at futuristic desk with glowing computer & holo HUD -->
+            <g class="scene-working">
+              <ellipse cx="120" cy="134" rx="82" ry="7" fill="rgba(217,181,67,0.22)"/>
+              <ellipse cx="155" cy="78" rx="42" ry="30" fill="url(#screenGlow)"/>
+
+              <!-- Floating HUD holo panel top-right -->
+              <g class="anim-holo">
+                <rect x="150" y="20" width="66" height="36" rx="6" fill="rgba(20,16,10,0.72)" stroke="url(#goldGrad)" stroke-width="1.1"/>
+                <line class="anim-line-1" x1="158" y1="30" x2="196" y2="30" stroke="#f7df8f" stroke-width="1.6" stroke-linecap="round"/>
+                <line class="anim-line-2" x1="158" y1="38" x2="206" y2="38" stroke="#d9b543" stroke-width="1.4" stroke-linecap="round"/>
+                <line class="anim-line-3" x1="158" y1="46" x2="188" y2="46" stroke="#f7df8f" stroke-width="1.4" stroke-linecap="round"/>
+              </g>
+              <!-- Mini floating HUD panel left -->
+              <g class="anim-holo" style="animation-delay:0.4s;">
+                <rect x="20" y="28" width="44" height="24" rx="5" fill="rgba(20,16,10,0.68)" stroke="rgba(217,181,67,0.75)" stroke-width="1"/>
+                <circle class="anim-line-1" cx="31" cy="40" r="5" fill="none" stroke="#f7df8f" stroke-width="1.3"/>
+                <line class="anim-line-2" x1="41" y1="37" x2="57" y2="37" stroke="#f7df8f" stroke-width="1.2" stroke-linecap="round"/>
+                <line class="anim-line-3" x1="41" y1="43" x2="53" y2="43" stroke="#d9b543" stroke-width="1.2" stroke-linecap="round"/>
+              </g>
+
+              <!-- Futuristic chair back -->
+              <path d="M52 72 Q50 58 64 58 L70 58 L74 106 L58 106 Z" fill="#18130b" stroke="rgba(217,181,67,0.6)" stroke-width="1.2"/>
+              <line x1="65" y1="106" x2="65" y2="128" stroke="#8f6c16" stroke-width="3"/>
+              <line x1="50" y1="128" x2="80" y2="128" stroke="url(#goldGrad)" stroke-width="2.5" stroke-linecap="round"/>
+
+              <!-- Seated Seyran -->
+              <g>
+                <!-- Legs tucked under desk -->
+                <path d="M74 102 L106 102 L112 128" fill="none" stroke="#221b11" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M74 102 L106 102 L112 128" fill="none" stroke="rgba(217,181,67,0.35)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Torso -->
+                <path d="M72 72 C74 64, 96 63, 102 74 L106 104 L74 104 Z" fill="#1d1810" stroke="url(#goldGrad)" stroke-width="1.4"/>
+                <!-- Arc emblem on blazer -->
+                <circle cx="94" cy="84" r="3" fill="rgba(247,223,143,0.28)" stroke="#f7df8f" stroke-width="1"/>
+                <!-- Head tilted slightly to screen -->
+                <g class="anim-head-work">
+                  <path d="M77 52 C75 34, 108 34, 107 52 C108 66, 98 69, 90 68 C80 68, 76 62, 77 52 Z" fill="#20190f" stroke="url(#goldGrad)" stroke-width="1.2"/>
+                  <ellipse cx="94" cy="54" rx="11.5" ry="13.5" fill="#e5c7a7" stroke="rgba(217,181,67,0.35)" stroke-width="0.8"/>
+                  <path d="M83 50 C85 38, 104 40, 105 51 C100 45, 90 45, 83 50 Z" fill="#231c11"/>
+                  <g class="anim-blink">
+                    <ellipse cx="98.5" cy="54.5" rx="1.6" ry="1.4" fill="#1d1810"/>
+                    <circle cx="99.1" cy="54.1" r="0.55" fill="#f7df8f"/>
+                  </g>
+                  <path d="M97 60.5 Q101 62 103 60" fill="none" stroke="#8a5a44" stroke-width="1" stroke-linecap="round"/>
+                </g>
+                <!-- Animated typing arms/hands -->
+                <g class="anim-type-l">
+                  <path d="M88 78 L112 96 L126 98" fill="none" stroke="#221b11" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M88 78 L112 96 L126 98" fill="none" stroke="rgba(217,181,67,0.45)" stroke-width="1.1" stroke-linecap="round"/>
+                  <circle cx="128" cy="98" r="2.8" fill="#e5c7a7"/>
+                </g>
+                <g class="anim-type-r">
+                  <path d="M98 76 L122 93 L138 96" fill="none" stroke="#2a2215" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M98 76 L122 93 L138 96" fill="none" stroke="rgba(247,223,143,0.5)" stroke-width="1" stroke-linecap="round"/>
+                  <circle cx="139.5" cy="96" r="2.8" fill="#e5c7a7"/>
+                </g>
+              </g>
+
+              <!-- Sleek Desk -->
+              <rect x="92" y="100" width="128" height="7" rx="3.5" fill="#1a150d" stroke="url(#goldGrad)" stroke-width="1.3"/>
+              <line x1="108" y1="107" x2="102" y2="132" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="204" y1="107" x2="210" y2="132" stroke="url(#goldGrad)" stroke-width="2.2" stroke-linecap="round"/>
+
+              <!-- Glowing Open Laptop / Monitor -->
+              <path d="M126 99 L154 99 L156 100 L124 100 Z" fill="#f7df8f"/>
+              <path d="M150 99 L164 68 L206 68 L194 99 Z" fill="rgba(22,18,10,0.9)" stroke="url(#goldGrad)" stroke-width="1.5" stroke-linejoin="round"/>
+              <line class="anim-line-1" x1="166" y1="77" x2="196" y2="77" stroke="#f7df8f" stroke-width="1.5" stroke-linecap="round"/>
+              <line class="anim-line-2" x1="162" y1="84" x2="193" y2="84" stroke="#d9b543" stroke-width="1.4" stroke-linecap="round"/>
+              <line class="anim-line-3" x1="158" y1="91" x2="184" y2="91" stroke="#f7df8f" stroke-width="1.4" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <div class="live-desk-caption" id="liveDeskCaption">En espera · Lista para tus órdenes</div>
+      </div>
       <div class="section-label">Telemetría Local</div>
       <div class="metric-card">
         <div class="metric-label">Memoria RAM / Unificada</div>
@@ -2158,10 +2414,33 @@
 
     // Multi-message non-blocking chat with live thinking/working indicator & golden composer ring
     let IN_FLIGHT_CHAT = 0;
+    let PREVIEW_DESK_WORKING = false;
+    let LAST_WORK_LABEL = "Trabajando en escritorio…";
     const composerFormEl = document.getElementById("chatForm");
+    const liveDeskCardEl = document.getElementById("liveDeskCard");
+    const liveDeskStateEl = document.getElementById("liveDeskStateLabel");
+    const liveDeskCaptionEl = document.getElementById("liveDeskCaption");
+    const previewDeskBtnEl = document.getElementById("previewDeskBtn");
 
-    function updateComposerWorking() {
-      composerFormEl.classList.toggle("is-working", IN_FLIGHT_CHAT > 0);
+    function updateComposerWorking(label = "") {
+      if (label) LAST_WORK_LABEL = label;
+      const busy = IN_FLIGHT_CHAT > 0;
+      const showDesk = busy || PREVIEW_DESK_WORKING;
+      composerFormEl.classList.toggle("is-working", busy);
+      if (liveDeskCardEl) liveDeskCardEl.classList.toggle("is-working", showDesk);
+      if (liveDeskStateEl) liveDeskStateEl.textContent = showDesk ? "En escritorio" : "En línea";
+      if (liveDeskCaptionEl) {
+        liveDeskCaptionEl.textContent = busy
+          ? `${LAST_WORK_LABEL} (${IN_FLIGHT_CHAT} en curso)`
+          : (PREVIEW_DESK_WORKING ? "Vista previa · Trabajando en escritorio" : "En espera · Lista para tus órdenes");
+      }
+      if (previewDeskBtnEl) previewDeskBtnEl.textContent = PREVIEW_DESK_WORKING ? "Ver en espera" : "Vista trabajando";
+    }
+    if (previewDeskBtnEl) {
+      previewDeskBtnEl.addEventListener("click", () => {
+        PREVIEW_DESK_WORKING = !PREVIEW_DESK_WORKING;
+        updateComposerWorking();
+      });
     }
 
     function appendThinkingBubble(label = "Pensando") {
@@ -2252,7 +2531,7 @@
         fd.append("message", text);
         const thinking = appendThinkingBubble("Analizando adjunto");
         IN_FLIGHT_CHAT += 1;
-        updateComposerWorking();
+        updateComposerWorking("Analizando adjunto");
         try {
           const res = await api("/api/chat/upload", { method: "POST", body: fd });
           thinking.remove();
@@ -2286,7 +2565,7 @@
       const statusLabel = USE_LIVE_WEB ? "Pensando / investigando" : "Trabajando";
       const thinking = appendThinkingBubble(statusLabel);
       IN_FLIGHT_CHAT += 1;
-      updateComposerWorking();
+      updateComposerWorking(statusLabel);
       try {
         const res = await api("/api/chat", {
           method: "POST",
